@@ -22,7 +22,7 @@ test('invalid save is preserved until confirmed backup',async({page})=>{
  await page.evaluate(()=>new Promise<void>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('state','readwrite');tx.objectStore('state').put({version:999,marker:'keep'},'current');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};req.onerror=()=>reject(req.error);}));
  await page.reload();await expect(page.getByText('保存データを読み込めません',{exact:false})).toBeVisible();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'破損データを退避して新規開始'}).click();
- await expect(page.getByRole('button',{name:'新規開始'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'新規開始',exact:true})).toBeVisible();
  const keys=await page.evaluate(()=>new Promise<IDBValidKey[]>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,q=db.transaction('state').objectStore('state').getAllKeys();q.onsuccess=()=>{db.close();resolve(q.result);};q.onerror=()=>reject(q.error);};req.onerror=()=>reject(req.error);}));
  expect(keys.some(k=>typeof k==='string'&&k.startsWith('backup:'))).toBe(true);
 });

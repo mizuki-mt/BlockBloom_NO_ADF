@@ -11,7 +11,7 @@ function value(s:Core){const b=s.board;let potential=0,holes=0;
 }
 describe('simulation',()=>{
  it('fixed-seed gameplay across characters and difficulties',()=>{
-  const cases=[...characters.map(c=>[c.id,0] as const),...([1,2,3] as const).map(d=>['mint',d] as const)];const reports=[];
+  const cases=[...characters.map(c=>[c.id,0] as const),...([1,2,3] as const).map(d=>['mint',d] as const)];const reports:{character:string;difficulty:number;outcome:string|null;stage:number;score:number;moves:number;rescues:number}[]=[];
   for(const [char,difficulty] of cases){const s=blank();s.progress.difficulty=difficulty;newRun(s,char,difficulty,8675309,'sim-'+char+'-'+difficulty);const r=s.run!;let moves=0,steps=0,rescues=0;
    while(r.phase!=='result'&&steps++<1600){
     if(r.phase==='start'){const l=r.stage.core.levels.OP05||0;const choices=abilities.filter(a=>a.active&&r.stage.core.levels[a.id]).map(a=>a.id);expect(startStage(s,l?choices.slice(0,l===3?2:1):[])).toBe(true);}

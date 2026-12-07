@@ -16,7 +16,7 @@ export function random(r:Rng):number{let x=r.seed>>>0||1;x^=x<<13;x^=x>>>17;x^=x
 export function pick<T>(items:T[],weights:number[],r:Rng):T | undefined{let t=weights.reduce((a,b)=>a+b,0);if(!items.length||t<=0)return undefined;let v=random(r)*t;for(let i=0;i<items.length;i++){v-=weights[i];if(v<0)return items[i];}return items[items.length-1];}
 export function initial(stage:number,difficulty:number,rule:Rule,character:string,levels:Levels):Core{const board:Cell[]=Array(64).fill(0);if(rule==="obstacle"){for(const [x,y] of [[2,2],[5,2],[2,5],[5,5],...(stage===5?[[3,3],[4,4]]:[])])board[y*8+x]=2;}return {board,score:0,combo:0,misses:0,lines:0,moves:0,maxCombo:0,large:0,crossed:false,perfect:false,perfectCount:0,operation:false,rewindBonus:false,recoveryBonus:false,stage,difficulty,rule,character,levels:{...levels}};}
 export function legal(board:Cell[],shape:Shape,x:number,y:number):boolean{return Number.isInteger(x)&&Number.isInteger(y)&&shape.cells.every(([dx,dy])=>x+dx>=0&&x+dx<8&&y+dy>=0&&y+dy<8&&board[(y+dy)*8+x+dx]===0);}
-export function positions(board:Cell[],shape:Shape):{x:number;y:number}[]{const out=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(legal(board,shape,x,y))out.push({x,y});return out;}
+export function positions(board:Cell[],shape:Shape):{x:number;y:number}[]{const out:{x:number;y:number}[]=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(legal(board,shape,x,y))out.push({x,y});return out;}
 export function completed(board:Cell[]):{rows:number[];cols:number[]}{const rows:number[]=[],cols:number[]=[];for(let i=0;i<8;i++){if(board.slice(i*8,i*8+8).every(Boolean))rows.push(i);if(Array.from({length:8},(_,j)=>board[j*8+i]).every(Boolean))cols.push(i);}return {rows,cols};}
 export function occupancy(board:Cell[]):number{return board.filter(Boolean).length/64;}
 export function erase(board:Cell[],indices:number[]):number{let n=0;for(const i of indices)if(board[i]===1){board[i]=0;n++;}return n;}
@@ -50,7 +50,7 @@ if(s.character==="sol")fixed+=crosses(oldCombo,s.combo,5)*150;if(s.character==="
 if(s.operation&&L("OP02")===3)fixed+=100;if(s.recoveryBonus)fixed+=100;s.operation=s.rewindBonus=s.recoveryBonus=false;
 if(L("DS01"))dense(b,n>=2?L("DS01"):L("DS01")===3?1:0);
 if(L("DS02"))corner(b,crosses(oldLines,s.lines,5-L("DS02"))*(L("DS02")===3?2:1));
-if(L("DS03")&&rows.length&&cols.length){const radius=L("DS03"),targets=[];for(let i=0;i<64;i++)if(rows.some(ry=>Math.abs(ry-Math.floor(i/8))<=radius)&&cols.some(cx=>Math.abs(cx-i%8)<=radius))targets.push(i);special+=erase(b,targets);if(special&&L("DS03")===3)fixed+=200;}
+if(L("DS03")&&rows.length&&cols.length){const radius=L("DS03"),targets:number[]=[];for(let i=0;i<64;i++)if(rows.some(ry=>Math.abs(ry-Math.floor(i/8))<=radius)&&cols.some(cx=>Math.abs(cx-i%8)<=radius))targets.push(i);special+=erase(b,targets);if(special&&L("DS03")===3)fixed+=200;}
 if(L("DS05"))for(let j=0;j<crosses(oldCombo,s.combo,6-L("DS05"));j++)wave(b,L("DS05")===3);
 if(s.character==="rose")dense(b,crosses(oldLines,s.lines,5));
 if(!b.some(Boolean)){s.perfect=true;s.perfectCount++;fixed+=V("SC05",[500,800,1200]);if(L("SC05")===3&&s.perfectCount===1)fixed+=300;}

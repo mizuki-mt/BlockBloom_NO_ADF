@@ -126,3 +126,24 @@ test('initial blocks stay fixed across resume',async({page})=>{
  const before=await readCurrent(page),st=before.run!.stage;expect(st.core.board.filter(c=>c===1)).toHaveLength(12);expect(completed(st.core.board)).toEqual({rows:[],cols:[]});expect(st.core.score).toBe(0);expect(st.core.moves).toBe(0);
  await page.reload();await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('#board')).toBeVisible();expect((await readCurrent(page)).run!.stage).toEqual(st);
 });
+
+test('all character themes color the UI and Canvas consistently through resume',async({page},info)=>{
+ test.skip(!['chromium','mobile-webkit'].includes(info.project.name),'representative desktop and mobile');
+ const palette:Record<string,string>={mint:'#77D9B0',sol:'#FFB347',aqua:'#67C8FF',iris:'#A98CFF',rose:'#F08FB4'};
+ await page.goto('./');await page.getByRole('button',{name:'新規開始'}).click();
+ for(const [id,color] of Object.entries(palette)){
+  await page.locator('[data-action="char:'+id+'"]').click();await expect(page.locator('html')).toHaveAttribute('data-theme',id);
+  expect(await page.locator('html').evaluate(el=>el.style.getPropertyValue('--theme-block'))).toBe(color);
+ }
+ const painted=new Set<string>(),backgrounds=new Set<string>();
+ for(const [id,color] of Object.entries(palette)){
+  const s=blank();newRun(s,id,0,123,'theme-'+id);startStage(s);await seed(page,s);await page.getByRole('button',{name:'途中再開'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme',id);expect(await page.locator('html').evaluate(el=>el.style.getPropertyValue('--theme-block'))).toBe(color);
+  const pixel=await page.locator('#board').evaluate((el:HTMLCanvasElement,i)=>{const cell=el.width/8;return Array.from(el.getContext('2d')!.getImageData(Math.floor((i%8+.5)*cell),Math.floor((Math.floor(i/8)+.5)*cell),1,1).data).join(',');},s.run!.stage.core.board.indexOf(1));
+  painted.add(pixel);backgrounds.add(await page.locator('.hud').evaluate(el=>getComputedStyle(el).backgroundColor));
+  expect(await page.locator('.mini .filled').first().evaluate(el=>getComputedStyle(el).backgroundImage)).toContain('linear-gradient');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
+  await page.getByRole('button',{name:'ポーズ'}).click();await expect(page.locator('html')).toHaveAttribute('data-theme',id);await page.reload();await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('html')).toHaveAttribute('data-theme',id);
+ }
+ expect(painted.size).toBe(5);expect(backgrounds.size).toBe(5);
+});

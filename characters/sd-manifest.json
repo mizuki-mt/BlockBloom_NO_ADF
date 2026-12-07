@@ -1,0 +1,112 @@
+{
+  "project": "Block Bloom",
+  "version": "0.1",
+  "assets": [
+    {
+      "character_id": "CH01",
+      "name": "Mint",
+      "state": "normal",
+      "file": "characters/mint/sd/normal.png",
+      "width": 768,
+      "height": 768,
+      "format": "PNG",
+      "mode": "RGBA",
+      "foot_baseline_y": 704,
+      "content_bbox": [
+        188,
+        105,
+        580,
+        704
+      ],
+      "sha256": "a96777e10ec187623bdcb73b957e90909934b691a97dd551e2db6b4eccc1e610",
+      "source": "ChatGPT image generation; approved SD design sheet (3+2 layout); alpha component extraction and padding; no redraw",
+      "status": "candidate for runtime integration; not runtime tested"
+    },
+    {
+      "character_id": "CH02",
+      "name": "Sol",
+      "state": "normal",
+      "file": "characters/sol/sd/normal.png",
+      "width": 768,
+      "height": 768,
+      "format": "PNG",
+      "mode": "RGBA",
+      "foot_baseline_y": 704,
+      "content_bbox": [
+        167,
+        87,
+        601,
+        704
+      ],
+      "sha256": "45195b0d3a83c7c03e6a0a8382474f13391e22233a21a498873858d2c305fe39",
+      "source": "ChatGPT image generation; approved SD design sheet (3+2 layout); alpha component extraction and padding; no redraw",
+      "status": "candidate for runtime integration; not runtime tested"
+    },
+    {
+      "character_id": "CH03",
+      "name": "Aqua",
+      "state": "normal",
+      "file": "characters/aqua/sd/normal.png",
+      "width": 768,
+      "height": 768,
+      "format": "PNG",
+      "mode": "RGBA",
+      "foot_baseline_y": 704,
+      "content_bbox": [
+        160,
+        111,
+        607,
+        704
+      ],
+      "sha256": "22cebe6ef617c836bfcfcf0bf38fd860a63d0a6cb0f5a159547f81bc3340df2d",
+      "source": "ChatGPT image generation; approved SD design sheet (3+2 layout); alpha component extraction and padding; no redraw",
+      "status": "candidate for runtime integration; not runtime tested"
+    },
+    {
+      "character_id": "CH04",
+      "name": "Iris",
+      "state": "normal",
+      "file": "characters/iris/sd/normal.png",
+      "width": 768,
+      "height": 768,
+      "format": "PNG",
+      "mode": "RGBA",
+      "foot_baseline_y": 704,
+      "content_bbox": [
+        160,
+        101,
+        607,
+        704
+      ],
+      "sha256": "8f8454f2174b68a32a11829a664ec0af094e2582722969424595fbc6b83c3862",
+      "source": "ChatGPT image generation; approved SD design sheet (3+2 layout); alpha component extraction and padding; no redraw",
+      "status": "candidate for runtime integration; not runtime tested"
+    },
+    {
+      "character_id": "CH05",
+      "name": "Rose",
+      "state": "normal",
+      "file": "characters/rose/sd/normal.png",
+      "width": 768,
+      "height": 768,
+      "format": "PNG",
+      "mode": "RGBA",
+      "foot_baseline_y": 704,
+      "content_bbox": [
+        93,
+        123,
+        674,
+        704
+      ],
+      "sha256": "3a9414251f68448e36370e09c3115db2c28b2167c149df5020aad28a3707bead",
+      "source": "ChatGPT image generation; approved SD design sheet (3+2 layout); alpha component extraction and padding; no redraw",
+      "status": "candidate for runtime integration; not runtime tested"
+    }
+  ],
+  "pending_states": [
+    "happy",
+    "surprised",
+    "pinch",
+    "defeat"
+  ]
+}

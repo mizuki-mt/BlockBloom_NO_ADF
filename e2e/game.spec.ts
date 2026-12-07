@@ -55,3 +55,17 @@ test('mouse drag, cancellation and board-size ghost',async({page},info)=>{
  await page.mouse.move(p.x+2,p.y+2);await page.mouse.down();await page.mouse.move(b.x+b.width/16,b.y+b.height/16,{steps:6});await expect(page.locator('.drag-ghost')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.drag-ghost')).toHaveCount(0);await page.mouse.up();await expect(page.locator('[data-slot="0"]')).not.toBeDisabled();
  await page.mouse.move(p.x+2,p.y+2);await page.mouse.down();await page.mouse.move(b.x+b.width/16,b.y+b.height/16,{steps:6});await page.mouse.up();await expect(page.locator('[data-slot="0"]')).toBeDisabled();
 });
+
+test('all five SD portraits load in the built game',async({page})=>{
+ for(const id of ['mint','sol','aqua','iris','rose']){
+  const s=blank();newRun(s,id,0,123,'sd-'+id);startStage(s);await seed(page,s);
+  await page.getByRole('button',{name:'途中再開'}).click();const img=page.locator('.left .sd-portrait');await expect(img).toHaveAttribute('data-asset-state','normal');
+  await expect.poll(()=>img.evaluate((node:HTMLImageElement)=>[node.naturalWidth,node.naturalHeight])).toEqual([768,768]);
+  await expect(page.locator('.left .sd-avatar')).toHaveAttribute('data-reaction','normal');
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);expect(overflow).toBe(false);
+ }
+});
+test('SD pinch and reward fallbacks load',async({page})=>{
+ const s=fixture(),r=s.run!;r.stage.core.board=Array.from({length:64},(_,i)=>i%9===0?0:1);r.stage.pieces=[SHAPES.find(p=>p.cells.length===9)!];settle(s);await seed(page,s);await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('.sd-avatar')).toHaveAttribute('data-reaction','pinch');await expect.poll(()=>page.locator('.sd-portrait').evaluate((n:HTMLImageElement)=>n.naturalWidth)).toBe(768);
+ const reward=fixture(2);reward.run!.stage.core.score=target(2,0);settle(reward);await seed(page,reward);await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('.sd-avatar')).toHaveAttribute('data-reaction','happy');await expect.poll(()=>page.locator('.sd-portrait').evaluate((n:HTMLImageElement)=>n.naturalWidth)).toBe(768);
+});

@@ -98,11 +98,11 @@ export function findOrder(s:Core,pieces:Shape[],limit=480):SearchResult{
 }
 export type Generation={status:'ok';pieces:Shape[];moves:Move[]}|{status:'invalid'|'budget'};
 export function reroll(s:Core,count:number,r:Rng,held:Shape|null=null):Generation{
- if(count<1||count>3)return {status:'invalid'};
+ if(!Number.isInteger(count)||count<1||count>3||(held&&count<2))return {status:'invalid'};
  for(let a=0;a<=8;a++){const pieces:Shape[]=held?[held]:[];while(pieces.length<count)pieces.push(a===8?SHAPES[0]:drawShape(s,pieces,r));const result=findOrder(s,pieces);if(result.status==='ok'&&replay(s,pieces,result.moves))return {status:'ok',pieces,moves:result.moves};}
  return {status:'budget'};
 }
-export function generate(s:Core,count:number,r:Rng,held:Shape|null=null):{status:'ok';pieces:Shape[];moves:Move[]}|{status:'invalid'|'budget'}{if(count<1||count>3)return {status:"invalid"};for(let attempt=0;attempt<=8;attempt++){let q=s,pieces:Shape[]=[],moves:Move[]=[];const fixed=held;
+export function generate(s:Core,count:number,r:Rng,held:Shape|null=null):{status:'ok';pieces:Shape[];moves:Move[]}|{status:'invalid'|'budget'}{if(!Number.isInteger(count)||count<1||count>3)return {status:"invalid"};for(let attempt=0;attempt<=8;attempt++){let q=s,pieces:Shape[]=[],moves:Move[]=[];const fixed=held;
 for(let slot=0;slot<count;slot++){const p=slot===0&&fixed?fixed:attempt===8?SHAPES[0]:drawShape(s,pieces,r);const ps=positions(q.board,p);if(!ps.length)break;const pos=attempt===8?ps[0]:ps[Math.floor(random(r)*ps.length)];pieces.push(p);moves.push({slot,...pos});q=place(q,p,pos.x,pos.y)!.state;}
 if(pieces.length===count&&replay(s,pieces,moves))return {status:"ok",pieces,moves};}return {status:"budget"};}
 export function target(stage:number,difficulty:number):number{return Math.round([1000,1600,2200,3000,3800,4600,5600,6600,7800,9500][stage-1]*[1,1.2,1.45,1.75][difficulty]/10)*10;}

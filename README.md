@@ -21,6 +21,6 @@ npm install
 npm run dev
 ```
 
-表示されたURLをブラウザで開く。型チェック・テスト・ビルドは `npm run typecheck`、`npm test`、`npm run build`。E2Eは `npx playwright install` 後に `npm run test:e2e`。
+表示されたURLをブラウザで開く。型チェック・テスト・ビルドは `npm run typecheck`、`npm test`、`npm run build`。E2Eは `npm run build` と `npx playwright install` 後に `npm run test:e2e`（配布用サブパスで静的ビルドを検証）。
 
 GitHub Pages公開は未実施。公開前に実機・素材・バランスを確認する。

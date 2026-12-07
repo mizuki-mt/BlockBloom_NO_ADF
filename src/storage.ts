@@ -35,7 +35,7 @@ export async function readSave(db:IDBDatabase):Promise<Save>{return new Promise(
 export async function writeSave(db:IDBDatabase,next:Save,expected:number):Promise<void>{
  if(!valid(next)||next.revision!==expected+1)throw Error('保存対象が不正です');
  return new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),req=store.get(key);let cause:Error|null=null;
- req.onsuccess=()=>{const prev=req.result;if((prev===undefined?0:prev?.revision)!==expected||(prev!==undefined&&!valid(prev))){cause=Error('別タブの変更、または不正なセーブを検出しました');tx.abort();return;}store.put(next,key);};
+ req.onsuccess=()=>{const prev=req.result;if((prev===undefined?0:prev?.revision)!==expected||(prev!==undefined&&!valid(prev))){cause=Error('別タブの変更、または不正なセーブを検出しました');tx.abort();return;}try{store.put(next,key);}catch(e){cause=e instanceof Error?e:Error(String(e));tx.abort();}};
  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(cause||tx.error||Error('保存失敗'));tx.onerror=()=>reject(tx.error||Error('保存失敗'));});
 }
 

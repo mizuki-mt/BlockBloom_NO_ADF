@@ -92,8 +92,8 @@ export function act(save:Save,a:Action):boolean{const r=save.run;if(!r||!['play'
  case 'OP01':{if(!p)return false;const q=rotate(p);if(JSON.stringify(q.cells)===JSON.stringify(p.cells))return false;s.pieces[slot]=q;break;}
  case 'OP04':{if(!p)return false;const q=SHAPES[a.morph==='horizontal'?1:a.morph==='vertical'?2:0];if(q.cells.length>=p.cells.length||(q.cells.length>1&&l<3))return false;s.pieces[slot]=q;s.diverse=false;break;}
  case 'DS04':case 'SV02':{const indices=effectCells(r,a);if(!indices.length)return false;erase(s.core.board,indices);break;}
- case 'OP03':case 'IRIS':{const count=s.pieces.filter(Boolean).length;const held=a.id==='OP03'&&l===3&&count>1&&a.hold!==undefined?s.pieces[a.hold]:null;
- if(!setPieces(r,count,held||null,true,held?a.hold!:-1)){s.failed.push(a.id);r.undo=null;return true;}s.diverse=false;break;}
+ case 'OP03':case 'IRIS':{const count=s.pieces.filter(Boolean).length;if(a.hold!==undefined&&(a.id!=='OP03'||l!==3||count<2||!s.pieces[a.hold]))return false;const held=a.id==='OP03'&&l===3&&count>1&&a.hold!==undefined?s.pieces[a.hold]:null;
+ if(!setPieces(r,count,held||null,true,held?a.hold!:-1)){s.failed.push(a.id);r.undo=null;if(r.phase==='rescue'&&!manualOptions(r).length)autoRescue(save);return true;}s.diverse=false;break;}
  case 'SV04':{if(!r.undo)return false;const charge=s.charges.SV04,manual=s.manual;r.stage=clone(r.undo);s=r.stage;s.charges.SV04=charge;s.manual=manual;s.core.rewindBonus=l===3;break;}
  default:return false;
  }

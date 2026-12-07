@@ -18,6 +18,35 @@ export function initial(stage:number,difficulty:number,rule:Rule,character:strin
 export function legal(board:Cell[],shape:Shape,x:number,y:number):boolean{return Number.isInteger(x)&&Number.isInteger(y)&&shape.cells.every(([dx,dy])=>x+dx>=0&&x+dx<8&&y+dy>=0&&y+dy<8&&board[(y+dy)*8+x+dx]===0);}
 export function positions(board:Cell[],shape:Shape):{x:number;y:number}[]{const out:{x:number;y:number}[]=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(legal(board,shape,x,y))out.push({x,y});return out;}
 export function completed(board:Cell[]):{rows:number[];cols:number[]}{const rows:number[]=[],cols:number[]=[];for(let i=0;i<8;i++){if(board.slice(i*8,i*8+8).every(Boolean))rows.push(i);if(Array.from({length:8},(_,j)=>board[j*8+i]).every(Boolean))cols.push(i);}return {rows,cols};}
+
+// Opening blocks are ordinary occupied cells, not scored player placements.
+// Seeded segments give early line opportunities; avoid already-complete lines.
+export const INITIAL_BLOCKS=12;
+export function populateInitialBoard(state:Core,rng:Rng):void{
+ const board=state.board;
+ if(board.some(c=>c===1))return;
+ const transpose=random(rng)<.5,index=(x:number,y:number)=>transpose?x*8+y:y*8+x;
+ const usedRows=new Set<number>();
+ for(const length of [5,4]){
+  const candidates:{row:number;cells:number[]}[]=[];
+  for(let y=0;y<8;y++)if(!usedRows.has(y))for(let x=0;x<=8-length;x++){
+   const cells=Array.from({length},(_,j)=>index(x+j,y));
+   if(cells.some(i=>board[i]!==0))continue;
+   const trial=board.slice();for(const i of cells)trial[i]=1;
+   const lines=completed(trial);if(!lines.rows.length&&!lines.cols.length)candidates.push({row:y,cells});
+  }
+  if(candidates.length){const selected=candidates[Math.floor(random(rng)*candidates.length)];usedRows.add(selected.row);for(const i of selected.cells)board[i]=1;}
+ }
+ for(let n=board.filter(c=>c===1).length;n<INITIAL_BLOCKS;n++){
+  const candidates=board.flatMap((c,i)=>c===0?[i]:[]).filter(i=>{
+   const y=Math.floor(i/8),x=i%8;
+   return board.slice(y*8,y*8+8).filter(Boolean).length<7&&Array.from({length:8},(_,j)=>board[j*8+x]).filter(Boolean).length<7;
+  });
+  if(!candidates.length)break;
+  board[candidates[Math.floor(random(rng)*candidates.length)]]=1;
+ }
+}
+
 export function occupancy(board:Cell[]):number{return board.filter(Boolean).length/64;}
 export function erase(board:Cell[],indices:number[]):number{let n=0;for(const i of indices)if(board[i]===1){board[i]=0;n++;}return n;}
 export function nearby(i:number,j:number):boolean{return Math.max(Math.abs(i%8-j%8),Math.abs(Math.floor(i/8)-Math.floor(j/8)))===1;}

@@ -1,4 +1,4 @@
-import {initial,generate,reroll,place,positions,rotate,legal,target,pick,erase,wave,densestLine,lineIndices,SHAPES} from './core';
+import {initial,populateInitialBoard,generate,reroll,place,positions,rotate,legal,target,pick,erase,wave,densestLine,lineIndices,SHAPES} from './core';
 import type {Core,Shape,Rule,Rng,Levels} from './core';
 import {abilities,ability,character,characters} from './content';
 export type Phase='start'|'play'|'reward'|'route'|'rescue'|'error'|'result';
@@ -36,7 +36,7 @@ export function startStage(save:Save,targets:string[]=[]):boolean{
  const r=save.run;if(!r||r.phase!=='start')return false;const s=r.stage,l=level(r,'OP05');const allowed=abilities.filter(a=>a.active&&level(r,a.id)).map(a=>a.id);
  const n=l?Math.min(allowed.length,l===3?2:1):0;if(targets.length!==n||new Set(targets).size!==n||targets.some(t=>!allowed.includes(t)))return false;
  r.recharge=targets;if(targets[0])s.charges[targets[0]]+=l;if(targets[1])s.charges[targets[1]]++;
- r.phase='play';settle(save);return true;
+ populateInitialBoard(s.core,s.rng);r.phase='play';settle(save);return true;
 }
 export function selectRoute(save:Save,rule:Rule):boolean{
  const r=save.run;if(!r||r.phase!=='route')return false;const s=r.stage.core,stage=s.stage+1;

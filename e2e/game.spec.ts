@@ -3,7 +3,7 @@ test('start, place, pause, resume after reload',async({page})=>{
  await page.goto('./');await expect(page.getByRole('heading',{name:'Block Bloom'})).toBeVisible();
  await page.getByRole('button',{name:'新規開始'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await page.getByRole('button',{name:'ステージ開始'}).click();
  await expect(page.locator('#board')).toBeVisible();
- const p=page.locator('[data-slot="0"]');await p.click();const b=await page.locator('#board').boundingBox();if(!b)throw Error('no board');await page.locator('#board').click({position:{x:b.width/16,y:b.height/16}});
+ const pos=await firstPosition(page),p=page.locator('[data-slot="0"]');await p.click();const b=await page.locator('#board').boundingBox();if(!b)throw Error('no board');await page.locator('#board').click({position:{x:(pos.x+.5)*b.width/8,y:(pos.y+.5)*b.height/8}});
  await expect(p).toBeDisabled();
  await page.getByRole('button',{name:'ポーズ'}).click();await page.getByRole('button',{name:'タイトルへ（保存済み）'}).click();await page.reload();await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('#board')).toBeVisible();await expect(p).toBeDisabled();
  const over=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);expect(over).toBe(false);
@@ -29,9 +29,11 @@ test('invalid save is preserved until confirmed backup',async({page})=>{
 
 import {blank,newRun,startStage,settle,chooseReward,stageState} from '../src/run';
 import type {Save} from '../src/run';
-import {target,SHAPES,findOrder,positions} from '../src/core';
+import {target,SHAPES,findOrder,positions,completed} from '../src/core';
 import {valid} from '../src/storage';
 import type {Page} from '@playwright/test';
+async function readCurrent(page:Page):Promise<Save>{return page.evaluate(()=>new Promise<Save>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,q=db.transaction('state').objectStore('state').get('current');q.onsuccess=()=>{db.close();resolve(q.result);};q.onerror=()=>reject(q.error);};req.onerror=()=>reject(req.error);}));}
+async function firstPosition(page:Page){const s=(await readCurrent(page)).run!.stage;const pos=positions(s.core.board,s.pieces[0]!)[0];if(!pos)throw Error('first piece cannot be placed');return pos;}
 async function seed(page:Page,s:Save){expect(valid(s)).toBe(true);await page.goto('./');await expect(page.getByRole('heading',{name:'Block Bloom'})).toBeVisible();await page.evaluate(value=>new Promise<void>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('state','readwrite');tx.objectStore('state').put(value,'current');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};req.onerror=()=>reject(req.error);}),s);await page.reload();}
 function fixture(stage=1){const s=blank();newRun(s,'iris',0,456,'fixture');const r=s.run!;r.stage=stageState(stage,0,'normal','iris',{OP01:1},{seed:123});startStage(s);return s;}
 test('reward and route resume with identical candidates',async({page})=>{
@@ -46,14 +48,14 @@ test('rescue and result resume',async({page})=>{
 test('failed save blocks input and retry commits once',async({page})=>{
  await page.goto('./');await page.getByRole('button',{name:'新規開始'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await page.getByRole('button',{name:'ステージ開始'}).click();await expect(page.locator('#board')).toBeVisible();
  await page.evaluate(()=>{const proto=IDBObjectStore.prototype,original=proto.put;proto.put=function(...args){proto.put=original;throw new DOMException('test quota','QuotaExceededError');};});
- await page.locator('[data-slot="0"]').click();const box=await page.locator('#board').boundingBox();if(!box)throw Error('no board');await page.locator('#board').click({position:{x:box.width/16,y:box.height/16}});await expect(page.getByRole('alert')).toContainText('保存できませんでした');await expect(page.locator('[data-slot="0"]')).not.toBeDisabled();await page.getByRole('button',{name:'再試行',exact:true}).click();await expect(page.locator('[data-slot="0"]')).toBeDisabled();await page.reload();await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('[data-slot="0"]')).toBeDisabled();
+ const pos=await firstPosition(page);await page.locator('[data-slot="0"]').click();const box=await page.locator('#board').boundingBox();if(!box)throw Error('no board');await page.locator('#board').click({position:{x:(pos.x+.5)*box.width/8,y:(pos.y+.5)*box.height/8}});await expect(page.getByRole('alert')).toContainText('保存できませんでした');await expect(page.locator('[data-slot="0"]')).not.toBeDisabled();await page.getByRole('button',{name:'再試行',exact:true}).click();await expect(page.locator('[data-slot="0"]')).toBeDisabled();await page.reload();await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('[data-slot="0"]')).toBeDisabled();
 });
 test('mouse drag, cancellation and board-size ghost',async({page},info)=>{
  test.skip(info.project.name.startsWith('mobile'),'mouse-specific test');
  await page.goto('./');await page.getByRole('button',{name:'新規開始'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await page.getByRole('button',{name:'ステージ開始'}).click();
- const piece=page.locator('[data-slot="0"] .mini'),board=page.locator('#board');const p=await piece.boundingBox(),b=await board.boundingBox();if(!p||!b)throw Error('missing bounds');
- await page.mouse.move(p.x+2,p.y+2);await page.mouse.down();await page.mouse.move(b.x+b.width/16,b.y+b.height/16,{steps:6});await expect(page.locator('.drag-ghost')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.drag-ghost')).toHaveCount(0);await page.mouse.up();await expect(page.locator('[data-slot="0"]')).not.toBeDisabled();
- await page.mouse.move(p.x+2,p.y+2);await page.mouse.down();await page.mouse.move(b.x+b.width/16,b.y+b.height/16,{steps:6});await page.mouse.up();await expect(page.locator('[data-slot="0"]')).toBeDisabled();
+ const pos=await firstPosition(page),piece=page.locator('[data-slot="0"] .mini'),board=page.locator('#board');const p=await piece.boundingBox(),b=await board.boundingBox();if(!p||!b)throw Error('missing bounds');
+ await page.mouse.move(p.x+2,p.y+2);await page.mouse.down();await page.mouse.move(b.x+(pos.x+.5)*b.width/8,b.y+(pos.y+.5)*b.height/8,{steps:6});await expect(page.locator('.drag-ghost')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.drag-ghost')).toHaveCount(0);await page.mouse.up();await expect(page.locator('[data-slot="0"]')).not.toBeDisabled();
+ await page.mouse.move(p.x+2,p.y+2);await page.mouse.down();await page.mouse.move(b.x+(pos.x+.5)*b.width/8,b.y+(pos.y+.5)*b.height/8,{steps:6});await page.mouse.up();await expect(page.locator('[data-slot="0"]')).toBeDisabled();
 });
 
 test('all five SD portraits load in the built game',async({page})=>{
@@ -117,4 +119,10 @@ test('local HTTP compatibility without randomUUID',async({page},info)=>{
  await page.goto('./');await page.getByRole('button',{name:'新規開始'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await expect(page.getByText('遊び方',{exact:true})).toBeVisible();await page.getByRole('button',{name:'ステージ開始'}).click();await expect(page.locator('#board')).toBeVisible();
  const result=await page.evaluate(()=>new Promise<Save>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,q=db.transaction('state').objectStore('state').get('current');q.onsuccess=()=>{db.close();resolve(q.result);};q.onerror=()=>reject(q.error);};req.onerror=()=>reject(req.error);}));
  expect(result.run!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test('initial blocks stay fixed across resume',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'新規開始'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await page.getByRole('button',{name:'ステージ開始'}).click();await expect(page.locator('#board')).toBeVisible();
+ const before=await readCurrent(page),st=before.run!.stage;expect(st.core.board.filter(c=>c===1)).toHaveLength(12);expect(completed(st.core.board)).toEqual({rows:[],cols:[]});expect(st.core.score).toBe(0);expect(st.core.moves).toBe(0);
+ await page.reload();await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('#board')).toBeVisible();expect((await readCurrent(page)).run!.stage).toEqual(st);
 });

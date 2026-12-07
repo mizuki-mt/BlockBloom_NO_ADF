@@ -3,6 +3,7 @@ import {initial,place,SHAPES,grace,drawShape,random,positions,target} from '../s
 import type {Core,Levels} from '../src/core';
 import {blank,newRun,startStage,stageState,act,settle,abandon,play,chooseReward,selectRoute} from '../src/run';
 import {valid} from '../src/storage';
+import {abilities} from '../src/content';
 const single=SHAPES[0], square=SHAPES.find(p=>p.cells.length===9)!;
 function row(levels:Levels={},combo=0){const s=initial(1,0,'normal','iris',levels);for(let x=1;x<8;x++)s.board[x]=1;s.combo=combo;return s;}
 function cross(levels:Levels={}){const s=row(levels);for(let y=1;y<8;y++)s.board[y*8]=1;return s;}
@@ -57,7 +58,7 @@ describe('passive ability level boundaries',()=>{
  }
  it('all stages can advance with rewards, routes and final unlock',()=>{
   const s=blank();newRun(s,'mint',0,42,'run');let rewardCount=0;
-  for(let stage=1;stage<=10;stage++){expect(startStage(s)).toBe(true);const r=s.run!;expect(r.stage.core.stage).toBe(stage);r.stage.core.score=target(stage,0);settle(s);expect(valid(s)).toBe(true);if(stage<10){expect(r.phase).toBe('reward');expect(chooseReward(s,r.rewards[0])).toBe(true);rewardCount++;if(stage===2||stage===6)expect(selectRoute(s,stage===2?'obstacle':'limit')).toBe(true);}}
+  for(let stage=1;stage<=10;stage++){const r=s.run!,levels=r.stage.core.levels,l=levels.OP05||0,choices=abilities.filter(a=>a.active&&levels[a.id]).map(a=>a.id);expect(startStage(s,l?choices.slice(0,l===3?2:1):[])).toBe(true);expect(r.stage.core.stage).toBe(stage);r.stage.core.score=target(stage,0);settle(s);expect(valid(s)).toBe(true);if(stage<10){expect(r.phase).toBe('reward');expect(chooseReward(s,r.rewards[0])).toBe(true);rewardCount++;if(stage===2||stage===6)expect(selectRoute(s,stage===2?'obstacle':'limit')).toBe(true);}}
   expect(rewardCount).toBe(9);expect(s.run!.outcome).toBe('clear');expect(s.progress.difficulty).toBe(1);expect(s.progress.unlocked).toContain('SV05');
  });
  it('abandon from a reward screen is a valid saved result',()=>{

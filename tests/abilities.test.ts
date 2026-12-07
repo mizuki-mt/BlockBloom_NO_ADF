@@ -65,3 +65,5 @@ describe('passive ability level boundaries',()=>{
   const s=blank();newRun(s,'mint',0,42,'run');startStage(s);s.run!.stage.core.score=target(1,0);settle(s);abandon(s);expect(s.run!.outcome).toBe('abandon');expect(valid(s)).toBe(true);
  });
 });
+
+it('tuned innate bonuses trigger once per crossed threshold',()=>{const sol=row({},4);sol.character='sol';expect(result(sol).fixed).toBe(350);const rose=row({});rose.character='rose';rose.lines=4;rose.board[20]=1;const p=result(rose);expect(p.fixed).toBe(250);expect(p.state.board[20]).toBe(0);const early=row({});early.character='rose';early.lines=3;expect(result(early).fixed).toBe(0);});

@@ -9,7 +9,8 @@ export type Run={id:string;phase:Phase;stage:StageState;rewardRng:Rng;pool:strin
 export type Save={version:1;revision:number;progress:Progress;run:Run|null};
 export const blank=():Save=>({version:1,revision:0,progress:{unlocked:[],difficulty:0,large:0,history:[],reduced:false},run:null});
 export const clone=<T>(s:T):T=>JSON.parse(JSON.stringify(s));
-export const remaining=(r:Run)=>r.stage.core.rule==='limit'?45-r.stage.core.moves:Infinity;
+export const TURN_LIMIT=60;
+export const remaining=(r:Run)=>r.stage.core.rule==='limit'?TURN_LIMIT-r.stage.core.moves:Infinity;
 const stageRule=(stage:number):Rule=>stage===5?'obstacle':stage===10?'combo':'normal';
 const level=(r:Run,id:string)=>r.stage.core.levels[id]||0;
 const available=(r:Run,id:string)=>(r.stage.charges[id]||0)>0||(id==='OP01'&&r.stage.freeRotation);

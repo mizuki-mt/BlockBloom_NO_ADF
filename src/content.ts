@@ -1,9 +1,9 @@
 export const characters = [
  {id:'mint',name:'ミント',type:'バランス',unique:'ライン得点+20%',initial:'SC01',tags:['line','placement'],color:'#78cbb2'},
- {id:'sol',name:'ソル',type:'コンボ',unique:'5コンボ到達ごと150点',initial:'CB01',tags:['combo'],color:'#e8ad62'},
+ {id:'sol',name:'ソル',type:'コンボ',unique:'5コンボ到達ごと350点',initial:'CB01',tags:['combo'],color:'#e8ad62'},
  {id:'aqua',name:'アクア',type:'ブラスト',unique:'3ライン以上同時消去で300点',initial:'SC03',tags:['multi','line'],color:'#77b7e3'},
  {id:'iris',name:'アイリス',type:'コントロール',unique:'再抽選1回/ステージ',initial:'OP01',tags:['control','rescue'],color:'#b0a1e9'},
- {id:'rose',name:'ロゼ',type:'デストロイ',unique:'累計5ラインごと追加1マス消去',initial:'DS01',tags:['clear','multi'],color:'#e996ad'},
+ {id:'rose',name:'ロゼ',type:'デストロイ',unique:'累計5ラインごと追加1マス消去＋250点',initial:'DS01',tags:['clear','multi'],color:'#e996ad'},
 ];
 export type Ability = {id:string;name:string;rarity:'C'|'R'|'E';active:boolean;effects:string[];extra:string;tags:string[];unlock?:string};
 const rows: [string,string,'C'|'R'|'E',boolean,string[],string,string?][] = [
@@ -43,4 +43,4 @@ export const abilities:Ability[]=rows.map(([id,name,rarity,active,effects,extra,
 export const ability=(id:string)=>abilities.find(a=>a.id===id)!;
 export const character=(id:string)=>characters.find(c=>c.id===id)!;
 export const difficultyNames=['Normal','Challenge 1','Challenge 2','Challenge 3'];
-export const ruleNames={normal:'通常',obstacle:'障害物',limit:'手数制限（45手）',combo:'コンボ特化'};
+export const ruleNames={normal:'通常',obstacle:'障害物',limit:'手数制限（60手）',combo:'コンボ特化'};

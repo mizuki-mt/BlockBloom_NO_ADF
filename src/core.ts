@@ -75,13 +75,13 @@ const op=1+(s.operation?V("OP02",[.4,.7,1]):0)+(s.rewindBonus?.2:0),pinch=1+(occ
 line=Math.round(50*n*(n+1)*(s.rule==="combo"?.75:1)*m*basic*conditional*(m>=cap&&L("CB05")===3?1.2:1)*op*pinch);
 if(n===1&&L("SC04")===3)fixed+=50;if(!oldCombo&&L("CB04")===3)fixed+=100;if(oldCombo&&misses>=2&&L("CB02")===3)fixed+=100;
 fixed+=crosses(oldCombo,s.combo,5)*V("CB03",[150,250,400]);if(L("CB03")===3)fixed+=crosses(oldCombo,s.combo,10)*400;
-if(s.character==="sol")fixed+=crosses(oldCombo,s.combo,5)*150;if(s.character==="aqua"&&n>=3)fixed+=300;
+if(s.character==="sol")fixed+=crosses(oldCombo,s.combo,5)*350;if(s.character==="aqua"&&n>=3)fixed+=300;
 if(s.operation&&L("OP02")===3)fixed+=100;if(s.recoveryBonus)fixed+=100;s.operation=s.rewindBonus=s.recoveryBonus=false;
 if(L("DS01"))dense(b,n>=2?L("DS01"):L("DS01")===3?1:0);
 if(L("DS02"))corner(b,crosses(oldLines,s.lines,5-L("DS02"))*(L("DS02")===3?2:1));
 if(L("DS03")&&rows.length&&cols.length){const radius=L("DS03"),targets:number[]=[];for(let i=0;i<64;i++)if(rows.some(ry=>Math.abs(ry-Math.floor(i/8))<=radius)&&cols.some(cx=>Math.abs(cx-i%8)<=radius))targets.push(i);special+=erase(b,targets);if(special&&L("DS03")===3)fixed+=200;}
 if(L("DS05"))for(let j=0;j<crosses(oldCombo,s.combo,6-L("DS05"));j++)wave(b,L("DS05")===3);
-if(s.character==="rose")dense(b,crosses(oldLines,s.lines,5));
+if(s.character==="rose"){const n=crosses(oldLines,s.lines,5);dense(b,n);fixed+=n*250;}
 if(!b.some(Boolean)){s.perfect=true;s.perfectCount++;fixed+=V("SC05",[500,800,1200]);if(L("SC05")===3&&s.perfectCount===1)fixed+=300;}
 }else if(s.combo){s.misses++;if(s.misses>2+L("CB02")+(L("CB01")===3?1:0)){s.combo=0;s.misses=0;}}
 if(diverse&&L("BL04")===3)fixed+=50;

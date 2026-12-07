@@ -147,3 +147,10 @@ test('all character themes color the UI and Canvas consistently through resume',
  }
  expect(painted.size).toBe(5);expect(backgrounds.size).toBe(5);
 });
+
+test('clear reward effect and acquired ability notice do not duplicate on reload',async({page},info)=>{
+ test.skip(info.project.name!=='chromium','representative browser');
+ const s=fixture();const r=s.run!;r.stage.core.board.fill(0);for(let x=1;x<8;x++)r.stage.core.board[x]=1;r.stage.core.score=target(1,0)-10;r.stage.pieces=[SHAPES[0]];await seed(page,s);await page.getByRole('button',{name:'途中再開'}).click();await page.locator('[data-slot="0"]').click();const b=await page.locator('#board').boundingBox();if(!b)throw Error('no board');await page.locator('#board').click({position:{x:b.width/16,y:b.height/16}});
+ await expect(page.locator('.celebration-banner')).toBeVisible();await expect(page.locator('.face-overlay')).toHaveAttribute('data-expression','happy');await expect(page.locator('.award-notice')).toContainText('クリア');
+ await page.locator('.reward-card').first().click();await expect(page.locator('.award-notice')).toContainText('獲得');const after=await readCurrent(page);await page.reload();await page.getByRole('button',{name:'途中再開'}).click();expect((await readCurrent(page)).run!.stage).toEqual(after.run!.stage);await expect(page.locator('.award-notice')).toHaveCount(0);
+});

@@ -24,8 +24,10 @@ export function newRun(save:Save,char:string,difficulty:number,seed:number,id:st
  save.run={id,phase:'start',stage:stageState(1,difficulty,'normal',char,levels,{seed}),rewardRng:{seed:(seed^0x9e3779b9)>>>0},pool:abilities.filter(a=>!a.unlock||save.progress.unlocked.includes(a.id)).map(a=>a.id),rewards:[],total:0,maxCombo:0,manualTotal:0,seconds:0,undo:null,outcome:null,newUnlocks:[],recharge:[]};
  return true;
 }
-function setPieces(r:Run,count:number,held:Shape|null=null,redraw=false):boolean{
- const s=r.stage,g=redraw?reroll(s.core,count,s.rng,held):generate(s.core,count,s.rng,held);if(g.status!=='ok')return false;s.pieces=g.pieces;s.diverse=held===null&&count===3&&new Set(g.pieces.map(p=>p.family)).size===3;s.failed=[];return true;
+function setPieces(r:Run,count:number,held:Shape|null=null,redraw=false,holdSlot=-1):boolean{
+ const s=r.stage,g=redraw?reroll(s.core,count,s.rng,held):generate(s.core,count,s.rng,held);if(g.status!=='ok')return false;
+ const slots=s.pieces.flatMap((p,i)=>p?[i]:[]);
+ if(redraw&&slots.length===count){const pieces=g.pieces.slice();const next=s.pieces.slice();if(held&&slots.includes(holdSlot)){next[holdSlot]=pieces.shift()!;}for(const i of slots)if(!(held&&i===holdSlot))next[i]=pieces.shift()!;s.pieces=next;}else s.pieces=g.pieces;s.diverse=held===null&&count===3&&new Set(g.pieces.map(p=>p.family)).size===3;s.failed=[];return true;
 }
 export function startStage(save:Save,targets:string[]=[]):boolean{
  const r=save.run;if(!r||r.phase!=='start')return false;const s=r.stage,l=level(r,'OP05');const allowed=abilities.filter(a=>a.active&&level(r,a.id)).map(a=>a.id);
@@ -47,7 +49,7 @@ function finish(save:Save,outcome:Result['outcome']){const r=save.run!,s=r.stage
  if(outcome==='clear')save.progress.difficulty=Math.max(save.progress.difficulty,Math.min(3,s.difficulty+1));
  save.progress.history.push({id:r.id,outcome,stage:s.stage,score:r.total,seconds:r.seconds,character:s.character,difficulty:s.difficulty,maxCombo:r.maxCombo,levels:{...s.levels},unlocked:[...r.newUnlocks]});save.progress.history=save.progress.history.slice(-50);
 }
-export function abandon(save:Save){const r=save.run;if(r&&r.phase!=='result')finish(save,'abandon');}
+export function abandon(save:Save){const r=save.run;if(!r||r.phase==='result')return;if(['start','play','rescue','error'].includes(r.phase)){r.total+=r.stage.core.score;r.maxCombo=Math.max(r.maxCombo,r.stage.core.maxCombo);}finish(save,'abandon');}
 function reward(r:Run):string[]{const s=r.stage.core,all=r.pool.filter(id=>level(r,id)<3),out:string[]=[];
  const owned=all.filter(id=>level(r,id)>0);if(owned.length)out.push(pick(owned,owned.map(()=>1),r.rewardRng)!);
  const tags=new Set([...character(s.character).tags,...Object.keys(s.levels).flatMap(id=>ability(id).tags)]);
@@ -83,8 +85,7 @@ export function manualOptions(r:Run):string[]{const s=r.stage,b=s.core.board,ps=
 export type Action={id:string;slot?:number;x?:number;y?:number;morph?:'single'|'horizontal'|'vertical';hold?:number};
 export function effectCells(r:Run,a:Action):number[]{const b=r.stage.core.board,x=a.x??-1,y=a.y??-1;if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=8||y<0||y>=8)return [];
  const i=y*8+x;if(a.id==='SV02'){if(b[i]!==1)return [];const adj=[i-8,i+8,...(x>0?[i-1]:[]),...(x<7?[i+1]:[])].filter(j=>b[j]===1).sort((a,b)=>a-b);return [i,...(level(r,'SV02')===3?adj.slice(0,1):[])];}
- if(a.id==='DS04'){const n=level(r,'DS04')===1?2:3;const indices=Array.from({length:64},(_,j)=>j).filter(j=>b[j]===1&&j%8>=x&&j%8<x+n&&Math.floor(j/8)>=y&&Math.floor(j/8)<y+n);if(!indices.length)return [];
- if(level(r,'DS04')===3){const adj=Array.from({length:64},(_,j)=>j).filter(j=>{const xx=j%8,yy=Math.floor(j/8);return b[j]===1&&(((xx===x-1||xx===x+n)&&yy>=y&&yy<y+n)||((yy===y-1||yy===y+n)&&xx>=x&&xx<x+n));});indices.push(...adj.slice(0,2));}return indices;}return [];
+ if(a.id==='DS04'){const n=level(r,'DS04')===1?2:3;const indices=Array.from({length:64},(_,j)=>j).filter(j=>b[j]===1&&j%8>=x&&j%8<x+n&&Math.floor(j/8)>=y&&Math.floor(j/8)<y+n);if(level(r,'DS04')===3){const adj=Array.from({length:64},(_,j)=>j).filter(j=>{const xx=j%8,yy=Math.floor(j/8);return b[j]===1&&(((xx===x-1||xx===x+n)&&yy>=y&&yy<y+n)||((yy===y-1||yy===y+n)&&xx>=x&&xx<x+n));});indices.push(...adj.slice(0,2));}return indices;}return [];
 }
 export function act(save:Save,a:Action):boolean{const r=save.run;if(!r||!['play','rescue'].includes(r.phase)||!manualOptions(r).includes(a.id))return false;let s=r.stage;const l=level(r,a.id),slot=a.slot??-1,p=s.pieces[slot];
  switch(a.id){
@@ -92,7 +93,7 @@ export function act(save:Save,a:Action):boolean{const r=save.run;if(!r||!['play'
  case 'OP04':{if(!p)return false;const q=SHAPES[a.morph==='horizontal'?1:a.morph==='vertical'?2:0];if(q.cells.length>=p.cells.length||(q.cells.length>1&&l<3))return false;s.pieces[slot]=q;s.diverse=false;break;}
  case 'DS04':case 'SV02':{const indices=effectCells(r,a);if(!indices.length)return false;erase(s.core.board,indices);break;}
  case 'OP03':case 'IRIS':{const count=s.pieces.filter(Boolean).length;const held=a.id==='OP03'&&l===3&&count>1&&a.hold!==undefined?s.pieces[a.hold]:null;
- if(!setPieces(r,count,held||null,true)){s.failed.push(a.id);r.undo=null;return true;}s.diverse=false;break;}
+ if(!setPieces(r,count,held||null,true,held?a.hold!:-1)){s.failed.push(a.id);r.undo=null;return true;}s.diverse=false;break;}
  case 'SV04':{if(!r.undo)return false;const charge=s.charges.SV04,manual=s.manual;r.stage=clone(r.undo);s=r.stage;s.charges.SV04=charge;s.manual=manual;s.core.rewindBonus=l===3;break;}
  default:return false;
  }

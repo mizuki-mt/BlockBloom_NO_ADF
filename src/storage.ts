@@ -1,7 +1,7 @@
 import {blank} from './run';
 import type {Save,StageState,Run} from './run';
 import {abilities,characters} from './content';
-import {SHAPES} from './core';
+import {SHAPES,positions,target} from './core';
 const ids=new Set(abilities.map(a=>a.id)),chars=new Set(characters.map(c=>c.id));
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const bool=(v:unknown)=>typeof v==='boolean';
@@ -14,8 +14,21 @@ function stage(v:any):v is StageState{
 }
 function idList(v:any){return Array.isArray(v)&&v.every(x=>ids.has(x))&&new Set(v).size===v.length;}
 function result(v:any){return v&&typeof v.id==='string'&&['clear','lose','abandon'].includes(v.outcome)&&integer(v.stage,1,10)&&integer(v.score)&&integer(v.seconds)&&chars.has(v.character)&&integer(v.difficulty,0,3)&&integer(v.maxCombo)&&levels(v.levels)&&idList(v.unlocked);}
-function run(v:any):v is Run{return v&&typeof v.id==='string'&&['start','play','reward','route','rescue','error','result'].includes(v.phase)&&stage(v.stage)&&rng(v.rewardRng)&&idList(v.pool)&&idList(v.rewards)&&v.rewards.length<=3&&integer(v.total)&&integer(v.maxCombo)&&integer(v.manualTotal)&&integer(v.seconds)&&(v.undo===null||stage(v.undo))&&(v.outcome===null||['clear','lose','abandon'].includes(v.outcome))&&idList(v.newUnlocks)&&idList(v.recharge)&&(v.phase==='result')===(v.outcome!==null)&&(v.phase!=='reward'||v.rewards.length>0);}
-export function valid(v:any):v is Save{const p=v?.progress;return v?.version===1&&integer(v.revision)&&p&&idList(p.unlocked)&&integer(p.difficulty,0,3)&&integer(p.large)&&bool(p.reduced)&&Array.isArray(p.history)&&p.history.length<=50&&p.history.every(result)&&(v.run===null||run(v.run));}
+function shapeRun(v:any):v is Run{return v&&typeof v.id==='string'&&['start','play','reward','route','rescue','error','result'].includes(v.phase)&&stage(v.stage)&&rng(v.rewardRng)&&idList(v.pool)&&idList(v.rewards)&&v.rewards.length<=3&&integer(v.total)&&integer(v.maxCombo)&&integer(v.manualTotal)&&integer(v.seconds)&&(v.undo===null||stage(v.undo))&&(v.outcome===null||['clear','lose','abandon'].includes(v.outcome))&&idList(v.newUnlocks)&&idList(v.recharge)&&(v.phase==='result')===(v.outcome!==null)&&(v.phase!=='reward'||v.rewards.length>0);}
+function run(v:any):v is Run{
+ if(!shapeRun(v))return false;
+ const s=v.stage,c=s.core,hasLegal=s.pieces.some(p=>p&&positions(c.board,p).length>0);
+ if(!v.id||!v.pool.includes(characters.find(ch=>ch.id===c.character)!.initial)||Object.keys(c.levels).some(id=>!v.pool.includes(id))||v.rewards.some(id=>!v.pool.includes(id)||(c.levels[id]||0)>=3))return false;
+ if(v.phase==='start'&&(s.pieces.some(Boolean)||c.moves!==0||c.score!==0))return false;
+ if(v.phase==='play'&&!hasLegal)return false;
+ if((v.phase==='rescue'||v.phase==='error')&&hasLegal)return false;
+ if(v.phase==='reward'&&(c.stage>=10||c.score<target(c.stage,c.difficulty)))return false;
+ if(v.phase==='route'&&![2,6].includes(c.stage))return false;
+ if(v.phase!=='reward'&&v.rewards.length)return false;
+ if(v.undo&&(!['play','rescue','error'].includes(v.phase)||v.undo.core.stage!==c.stage||v.undo.core.character!==c.character||v.undo.core.rule!==c.rule))return false;
+ return true;
+}
+export function valid(v:any):v is Save{const p=v?.progress;return v?.version===1&&integer(v.revision)&&p&&idList(p.unlocked)&&integer(p.difficulty,0,3)&&integer(p.large)&&bool(p.reduced)&&Array.isArray(p.history)&&p.history.length<=50&&p.history.every(result)&&(v.run===null||(run(v.run)&&(v.run.phase!=='result'||p.history.some(h=>h.id===v.run.id))));}
 const key='current';
 export async function openSave():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onupgradeneeded=()=>req.result.createObjectStore('state');req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);req.onblocked=()=>reject(Error('データベースが別のタブで使用中です'));});}
 export async function readSave(db:IDBDatabase):Promise<Save>{return new Promise((resolve,reject)=>{const req=db.transaction('state').objectStore('state').get(key);req.onsuccess=()=>{if(req.result===undefined)resolve(blank());else if(valid(req.result))resolve(req.result);else reject(Error('セーブデータの形式が不正です。既存データは保持しています。'));};req.onerror=()=>reject(req.error);});}
@@ -25,3 +38,5 @@ export async function writeSave(db:IDBDatabase,next:Save,expected:number):Promis
  req.onsuccess=()=>{const prev=req.result;if((prev===undefined?0:prev?.revision)!==expected||(prev!==undefined&&!valid(prev))){cause=Error('別タブの変更、または不正なセーブを検出しました');tx.abort();return;}store.put(next,key);};
  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(cause||tx.error||Error('保存失敗'));tx.onerror=()=>reject(tx.error||Error('保存失敗'));});
 }
+
+export async function backupInvalid(db:IDBDatabase):Promise<void>{return new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),req=store.get(key);let cause:Error|null=null;req.onsuccess=()=>{if(req.result===undefined||valid(req.result)){cause=Error('破損したデータが見つかりません。再読み込みしてください。');tx.abort();return;}store.put(req.result,'backup:'+Date.now()+':'+crypto.randomUUID());store.delete(key);};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(cause||tx.error||Error('退避に失敗しました'));tx.onerror=()=>reject(tx.error||Error('退避に失敗しました'));});}

@@ -1,3 +1,4 @@
+import {randomId} from './id';
 import {blank} from './run';
 import type {Save,StageState,Run} from './run';
 import {abilities,characters} from './content';
@@ -39,4 +40,4 @@ export async function writeSave(db:IDBDatabase,next:Save,expected:number):Promis
  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(cause||tx.error||Error('保存失敗'));tx.onerror=()=>reject(tx.error||Error('保存失敗'));});
 }
 
-export async function backupInvalid(db:IDBDatabase):Promise<void>{return new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),req=store.get(key);let cause:Error|null=null;req.onsuccess=()=>{if(req.result===undefined||valid(req.result)){cause=Error('破損したデータが見つかりません。再読み込みしてください。');tx.abort();return;}store.put(req.result,'backup:'+Date.now()+':'+crypto.randomUUID());store.delete(key);};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(cause||tx.error||Error('退避に失敗しました'));tx.onerror=()=>reject(tx.error||Error('退避に失敗しました'));});}
+export async function backupInvalid(db:IDBDatabase):Promise<void>{return new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),req=store.get(key);let cause:Error|null=null;req.onsuccess=()=>{if(req.result===undefined||valid(req.result)){cause=Error('破損したデータが見つかりません。再読み込みしてください。');tx.abort();return;}store.put(req.result,'backup:'+Date.now()+':'+randomId());store.delete(key);};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(cause||tx.error||Error('退避に失敗しました'));tx.onerror=()=>reject(tx.error||Error('退避に失敗しました'));});}

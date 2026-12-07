@@ -15,3 +15,5 @@
 
 .placement-status{min-height:1.2em;text-align:center;font-size:13px;color:#a2f3ce;font-weight:650}.placement-status.invalid{color:#ffb7b7}.drag-ghost.invalid::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;font-size:28px;font-weight:bold;color:#fff;text-shadow:0 1px 4px #000}
 @media(max-width:899px){.left .sd-avatar{overflow:hidden}.left .sd-avatar img.sd-portrait{height:auto;width:150%;max-width:none;align-self:start;justify-self:center;object-fit:contain;object-position:top center;transform-origin:center 35%}}
+
+.first-guide{padding:12px 14px;border:1px solid #3b5761;border-radius:12px;margin:12px 0;color:#c7d9df;background:#172b34}.first-guide p{margin:6px 0;line-height:1.65;font-size:14px}

@@ -99,3 +99,22 @@ test('sustained legal play with reloads and persisted revisions',async({page},in
  }
  expect(moves).toBe(60);expect(state.run!.phase).not.toBe('error');timings.sort((a,b)=>a-b);console.log('BROWSER_STRESS '+JSON.stringify({project:info.project.name,moves,actions,revision:state.revision,clickToPersistP95Ms:timings[Math.ceil(timings.length*.95)-1]}));
 });
+
+test('touch drag uses the offset and persists a legal placement',async({page,context},info)=>{
+ test.skip(info.project.name!=='mobile-chromium','CDP touch input is Chromium-specific');
+ const s=blank();s.progress.reduced=true;newRun(s,'mint',0,123,'touch-drag');startStage(s);await seed(page,s);await page.getByRole('button',{name:'途中再開'}).click();
+ const st=s.run!.stage,p=st.pieces[0]!,m=positions(st.core.board,p)[0];const piece=page.locator('[data-slot="0"] .mini'),board=page.locator('#board');await piece.scrollIntoViewIfNeeded();
+ const a=await piece.boundingBox(),b=await board.boundingBox();if(!a||!b)throw Error('missing bounds');const cell=b.width/8;
+ const w=Math.max(...p.cells.map(q=>q[0]))+1,h=Math.max(...p.cells.map(q=>q[1]))+1;
+ const x=a.x+a.width/(2*w),y=a.y+a.height/(2*h),tx=b.x+(m.x+1)*cell,ty=b.y+(m.y+2)*cell;
+ const cdp=await context.newCDPSession(page);const send=(type:'touchStart'|'touchMove'|'touchEnd'|'touchCancel',px=0,py=0)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x:px,y:py,id:0}]});
+ await send('touchStart',x,y);await send('touchMove',tx,ty);await expect(page.locator('.drag-ghost')).toBeVisible();await send('touchCancel');await expect(page.locator('.drag-ghost')).toHaveCount(0);await expect(page.locator('[data-slot="0"]')).toBeEnabled();
+ await send('touchStart',x,y);await send('touchMove',tx,ty);await expect(page.locator('.drag-ghost')).toBeVisible();await send('touchEnd');await expect(page.locator('[data-slot="0"]')).toBeDisabled();await page.reload();await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('[data-slot="0"]')).toBeDisabled();
+});
+test('local HTTP compatibility without randomUUID',async({page},info)=>{
+ test.skip(info.project.name!=='chromium','single representative browser');
+ await page.addInitScript(()=>Object.defineProperty(Crypto.prototype,'randomUUID',{value:undefined,configurable:true}));
+ await page.goto('./');await page.getByRole('button',{name:'新規開始'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await expect(page.getByText('遊び方',{exact:true})).toBeVisible();await page.getByRole('button',{name:'ステージ開始'}).click();await expect(page.locator('#board')).toBeVisible();
+ const result=await page.evaluate(()=>new Promise<Save>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,q=db.transaction('state').objectStore('state').get('current');q.onsuccess=()=>{db.close();resolve(q.result);};q.onerror=()=>reject(q.error);};req.onerror=()=>reject(req.error);}));
+ expect(result.run!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});

@@ -17,7 +17,7 @@ ADFを使用しない独立したAI開発の比較用プロジェクト。ゲー
 Node.js 22.12以降の22系または24系を使用。
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 

@@ -15,9 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --legacy-peer-deps --no-audit --no-fund
-      - name: Export generated npm lock for reproducible installs
-        run: node -e "const b=require('fs').readFileSync('package-lock.json').toString('base64'); for(let i=0;i<b.length;i+=3000) console.log('LOCKCHUNK:'+b.slice(i,i+3000))"
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

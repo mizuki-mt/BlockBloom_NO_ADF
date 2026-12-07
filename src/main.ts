@@ -15,7 +15,7 @@ import type {Shape,Rule} from './core';
 import {openSave,readSave,writeSave,backupInvalid} from './storage';
 const app=document.querySelector<HTMLElement>('#app')!;
 const art:Record<string,string>={mint:new URL('../characters/mint/fullbody.png',import.meta.url).href,sol:new URL('../characters/sol/fullbody.png',import.meta.url).href,aqua:new URL('../characters/aqua/fullbody.png',import.meta.url).href,iris:new URL('../characters/iris/fullbody.png',import.meta.url).href,rose:new URL('../characters/rose/fullbody.png',import.meta.url).href};
-let saved=blank(),db:IDBDatabase|undefined,screen='title',busy=false,pending:Save|null=null,warning='',selected=-1,hover:{x:number;y:number}|null=null,active:Action|null=null,selectedChar='mint',difficulty=0,returnScreen='title',recharge:string[]=[],elapsed=0,lastTime=performance.now(),canvas:HTMLCanvasElement|null=null,flash:number[]=[],flashUntil=0,resize:ResizeObserver|null=null,drag:{id:number;slot:number;startX:number;startY:number;offsetX:number;offsetY:number;moving:boolean;touch:boolean;node:HTMLElement}|null=null;
+let saved=blank(),db:IDBDatabase|undefined,screen='title',busy=false,pending:Save|null=null,warning='',selected=-1,hover:{x:number;y:number}|null=null,active:Action|null=null,selectedChar='mint',difficulty=0,returnScreen='title',recharge:string[]=[],elapsed=0,lastTime=performance.now(),canvas:HTMLCanvasElement|null=null,flashUntil=0,resize:ResizeObserver|null=null,drag:{id:number;slot:number;startX:number;startY:number;offsetX:number;offsetY:number;moving:boolean;touch:boolean;node:HTMLElement}|null=null;
 const run=()=>saved.run!;
 const c=()=>run().stage.core;
 const money=(n:number)=>n.toLocaleString('ja-JP');
@@ -74,6 +74,14 @@ function boardClick(e:MouseEvent){if(!canvas||busy||pending||drag)return;const p
 function selectCell(x:number,y:number){if(active&&(active.id==='DS04'||active.id==='SV02')){active.x=x;active.y=y;render();return;}if(selected>=0&&!active)void commitPiece(selected,x,y);}
 function boardKey(e:KeyboardEvent){if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;e.preventDefault();hover??={x:0,y:0};if(e.key==='Enter'||e.key===' ')selectCell(hover.x,hover.y);else{hover.x=Math.min(7,Math.max(0,hover.x+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)));hover.y=Math.min(7,Math.max(0,hover.y+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0)));draw();}}
 function animateFlash(){cancelAnimationFrame(animationFrame);draw();if(burst&&performance.now()<burst.start+burst.duration)animationFrame=requestAnimationFrame(animateFlash);else{burst=null;animationFrame=0;draw();}}
+function actionFeedback(before:number[],label:string){
+ if(!saved.run||!['play','rescue'].includes(run().phase))return;
+ const removed=before.flatMap((v,i)=>v===1&&c().board[i]===0?[i]:[]);
+ clearEffects();feedback=label+(removed.length?' / '+removed.length+'マス消去':'');feedbackUntil=performance.now()+1150;
+ celebration=removed.length?'happy':'normal';reaction=removed.length?'react-bloom':'react-place';
+ if(!reducedMotion()&&removed.length){burst=makeBurst([],[],removed,performance.now());flashUntil=burst.start+180;}
+ render();animateFlash();scheduleReaction();
+}
 async function commitPiece(slot:number,x:number,y:number){
  if(!saved.run||run().phase!=='play'||busy||pending||(!reducedMotion()&&performance.now()<flashUntil))return;
  const p=run().stage.pieces[slot];if(!p||!legal(c().board,p,x,y)){cancel();render();return;}
@@ -107,10 +115,10 @@ case 'begin':feedback='';resetReaction();if(saved.run&&saved.run.phase!=='result
 case 'charge':{const l=c().levels.OP05||0;recharge=recharge.includes(arg)?recharge.filter(x=>x!==arg):[...recharge,arg].slice(-(l===3?2:1));render();return;}
 case 'stageStart':feedback='';notice='';clearEffects();resetReaction();await change(s=>startStage(s,recharge));recharge=[];return;
 case 'reward':{recharge=[];const name=ability(arg).name,l=(c().levels[arg]||0)+1;if(await change(s=>chooseReward(s,arg)))showNotice(name+' Lv.'+l+' 獲得！');return;}case 'route':recharge=[];await change(s=>selectRoute(s,arg as Rule));return;
-case 'auto':cancel();await change(s=>autoRescue(s));return;case 'recheck':await change(s=>settle(s));return;
+case 'auto':{const before=c().board.slice();cancel();if(await change(s=>autoRescue(s)))actionFeedback(before,'自動救済');return;}case 'recheck':await change(s=>settle(s));return;
 case 'active':if(!reducedMotion()&&performance.now()<flashUntil)return;cancel();active={id:arg,morph:'single'};render();return;
 case 'morph':if(active){active.morph=arg as Action['morph'];render();}return;
-case 'confirm':if(active&&actionReady(active)){const a=active;cancel();if(!await change(s=>act(s,a))){render();}}return;
+case 'confirm':if(active&&actionReady(active)){const a=active,before=c().board.slice();cancel();if(await change(s=>act(s,a))){if(!run().stage.failed.includes(a.id))actionFeedback(a.id==='SV04'?c().board.slice():before,a.id==='IRIS'?'固有リロール':ability(a.id).name);}else render();}return;
 case 'cancel':cancel();render();return;
 case 'abandon':if(confirm('このランを放棄しますか？')){if(await change(s=>abandon(s)))go('run');}return;
 }});

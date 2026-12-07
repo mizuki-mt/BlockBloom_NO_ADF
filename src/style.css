@@ -75,3 +75,7 @@ button:hover:not(:disabled),button:focus-visible{border-color:var(--theme-accent
 @keyframes award-in{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 .reduced .board-feedback{display:none}
 @media(prefers-reduced-motion:reduce){.board-feedback{display:none}.portrait-art,.celebration-banner,.reward-reveal,.award-notice{animation:none!important}}
+
+/* Expression overlays must remain aligned when the mobile portrait is cropped. */
+.portrait-art .face-overlay{display:block;overflow:visible}
+@media(max-width:899px){.left .sd-avatar .portrait-art{flex:none}}

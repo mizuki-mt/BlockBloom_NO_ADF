@@ -154,3 +154,17 @@ test('clear reward effect and acquired ability notice do not duplicate on reload
  await expect(page.locator('.celebration-banner')).toBeVisible();await expect(page.locator('.face-overlay')).toHaveAttribute('data-expression','happy');await expect(page.locator('.award-notice')).toContainText('クリア');
  await page.locator('.reward-card').first().click();await expect(page.locator('.award-notice')).toContainText('獲得');const after=await readCurrent(page);await page.reload();await page.getByRole('button',{name:'途中再開'}).click();expect((await readCurrent(page)).run!.stage).toEqual(after.run!.stage);await expect(page.locator('.award-notice')).toHaveCount(0);
 });
+
+test('multi-line reaction, score feedback and reduced motion keep the same saved result',async({page},info)=>{
+ test.skip(info.project.name!=='chromium','representative browser');
+ for(const reduced of [false,true]){
+  const s=blank();s.progress.reduced=reduced;newRun(s,'mint',0,123,'reaction-'+reduced);startStage(s);const r=s.run!,st=r.stage;st.core.board.fill(0);for(let y=0;y<3;y++)for(let x=1;x<8;x++)st.core.board[y*8+x]=1;st.pieces=[SHAPES.find(p=>p.family==='triple'&&p.cells.some(([x,y])=>y===2))!];
+  await seed(page,s);await page.getByRole('button',{name:'途中再開'}).click();await page.locator('[data-slot="0"]').click();const b=await page.locator('#board').boundingBox();if(!b)throw Error('no board');await page.locator('#board').click({position:{x:b.width/16,y:b.height/16}});
+  await expect(page.locator('.sd-avatar')).toHaveAttribute('data-reaction','surprised');await expect(page.locator('.face-overlay')).toHaveAttribute('data-expression','surprised');if(reduced)await expect(page.locator('.board-feedback')).toBeHidden();else await expect(page.locator('.board-feedback')).toBeVisible();
+  const saved=await readCurrent(page);expect(saved.run!.stage.core.lines).toBe(3);expect(saved.run!.stage.core.score).toBe(930);expect(saved.run!.stage.core.moves).toBe(1);await page.reload();await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('.sd-avatar')).toHaveAttribute('data-reaction','normal');
+ }
+});
+test('defeat shows a distinct expression and never changes the stored result',async({page},info)=>{
+ test.skip(!['chromium','mobile-webkit'].includes(info.project.name),'representative browsers');
+ const s=blank();newRun(s,'mint',0,123,'defeat');startStage(s);const r=s.run!;r.stage.core.board.fill(1);r.stage.pieces=[SHAPES[0]];settle(s);expect(r.outcome).toBe('lose');await seed(page,s);await page.getByRole('button',{name:'前回の結果'}).click();await expect(page.locator('.face-overlay')).toHaveAttribute('data-expression','defeat');expect((await readCurrent(page)).progress.history).toEqual(s.progress.history);
+});

@@ -69,3 +69,15 @@ test('SD pinch and reward fallbacks load',async({page})=>{
  const s=fixture(),r=s.run!;r.stage.core.board=Array.from({length:64},(_,i)=>i%9===0?0:1);r.stage.pieces=[SHAPES.find(p=>p.cells.length===9)!];settle(s);await seed(page,s);await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('.sd-avatar')).toHaveAttribute('data-reaction','pinch');await expect.poll(()=>page.locator('.sd-portrait').evaluate((n:HTMLImageElement)=>n.naturalWidth)).toBe(768);
  const reward=fixture(2);reward.run!.stage.core.score=target(2,0);settle(reward);await seed(page,reward);await page.getByRole('button',{name:'途中再開'}).click();await expect(page.locator('.sd-avatar')).toHaveAttribute('data-reaction','happy');await expect.poll(()=>page.locator('.sd-portrait').evaluate((n:HTMLImageElement)=>n.naturalWidth)).toBe(768);
 });
+
+test('viewport reflow at additional target widths and orientation',async({page},info)=>{
+ test.skip(info.project.name!=='chromium','one browser for extra viewport checks');
+ const s=fixture();await seed(page,s);await page.getByRole('button',{name:'途中再開'}).click();
+ for(const [width,height] of [[430,932],[844,390],[3440,1440],[1280,720],[320,720]]){await page.setViewportSize({width,height});const board=page.locator('#board');await expect(board).toBeVisible();const box=await board.boundingBox();expect(box).not.toBeNull();expect(Math.abs(box!.width-box!.height)).toBeLessThan(2);expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);await expect(page.locator('[data-slot="0"]')).toBeEnabled();}
+});
+test('paused time is excluded and new runs start with zero time',async({page},info)=>{
+ test.skip(info.project.name!=='chromium','one browser for clock check');
+ await page.goto('./');await page.getByRole('button',{name:'新規開始'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await page.getByRole('button',{name:'ステージ開始'}).click();await page.waitForTimeout(1150);await page.getByRole('button',{name:'ポーズ'}).click();await expect(page.getByRole('heading',{name:'ポーズ'})).toBeVisible();await page.waitForTimeout(1150);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'ラン放棄'}).click();await expect(page.getByRole('heading',{name:'ラン終了'})).toBeVisible();
+ const current=()=>page.evaluate(()=>new Promise<Save>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,q=db.transaction('state').objectStore('state').get('current');q.onsuccess=()=>{db.close();resolve(q.result);};q.onerror=()=>reject(q.error);};req.onerror=()=>reject(req.error);}));
+ const old=await current();expect(old.run!.seconds).toBeGreaterThanOrEqual(1);expect(old.run!.seconds).toBeLessThan(3);expect(old.progress.history.at(-1)!.seconds).toBe(old.run!.seconds);await page.getByRole('button',{name:'再挑戦'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await expect(page.getByRole('button',{name:'ステージ開始'})).toBeVisible();expect((await current()).run!.seconds).toBe(0);
+});

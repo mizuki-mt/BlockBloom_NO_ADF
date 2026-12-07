@@ -97,9 +97,9 @@ export function findOrder(s:Core,pieces:Shape[],limit=480):SearchResult{
  const moves=dfs(s,pieces.map((_,i)=>i),[]);return moves?{status:'ok',moves}:exhausted?{status:'budget'}:{status:'none'};
 }
 export type Generation={status:'ok';pieces:Shape[];moves:Move[]}|{status:'invalid'|'budget'};
-export function reroll(s:Core,count:number,r:Rng,held:Shape|null=null):Generation{
+export function reroll(s:Core,count:number,r:Rng,held:Shape|null=null,accept:(pieces:Shape[])=>boolean=()=>true):Generation{
  if(!Number.isInteger(count)||count<1||count>3||(held&&count<2))return {status:'invalid'};
- for(let a=0;a<=8;a++){const pieces:Shape[]=held?[held]:[];while(pieces.length<count)pieces.push(a===8?SHAPES[0]:drawShape(s,pieces,r));const result=findOrder(s,pieces);if(result.status==='ok'&&replay(s,pieces,result.moves))return {status:'ok',pieces,moves:result.moves};}
+ for(let a=0;a<=8;a++){const pieces:Shape[]=held?[held]:[];while(pieces.length<count)pieces.push(a===8?SHAPES[0]:drawShape(s,pieces,r));if(!accept(pieces))continue;const result=findOrder(s,pieces);if(result.status==='ok'&&replay(s,pieces,result.moves))return {status:'ok',pieces,moves:result.moves};}
  return {status:'budget'};
 }
 export function generate(s:Core,count:number,r:Rng,held:Shape|null=null):{status:'ok';pieces:Shape[];moves:Move[]}|{status:'invalid'|'budget'}{if(!Number.isInteger(count)||count<1||count>3)return {status:"invalid"};for(let attempt=0;attempt<=8;attempt++){let q=s,pieces:Shape[]=[],moves:Move[]=[];const fixed=held;

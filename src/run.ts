@@ -1,6 +1,6 @@
 import {initial,generate,reroll,place,positions,rotate,legal,target,pick,erase,wave,densestLine,lineIndices,SHAPES} from './core';
 import type {Core,Shape,Rule,Rng,Levels} from './core';
-import {abilities,ability,character} from './content';
+import {abilities,ability,character,characters} from './content';
 export type Phase='start'|'play'|'reward'|'route'|'rescue'|'error'|'result';
 export type Progress={unlocked:string[];difficulty:number;large:number;history:Result[];reduced:boolean};
 export type Result={id:string;outcome:'clear'|'lose'|'abandon';stage:number;score:number;seconds:number;character:string;difficulty:number;maxCombo:number;levels:Levels;unlocked:string[]};
@@ -19,15 +19,18 @@ export function stageState(stage:number,difficulty:number,rule:Rule,char:string,
  return {core:initial(stage,difficulty,rule,char,levels),pieces:[],rng:{...rng},charges,freeRotation:levels.OP01===3,diverse:false,manual:0,failed:[]};
 }
 export function newRun(save:Save,char:string,difficulty:number,seed:number,id:string):boolean{
- if(!character(char)||difficulty<0||difficulty>save.progress.difficulty||!Number.isInteger(difficulty))return false;
+ if(!characters.some(c=>c.id===char)||!Number.isInteger(seed)||seed<0||seed>0xffffffff||!id||difficulty<0||difficulty>save.progress.difficulty||!Number.isInteger(difficulty))return false;
  const levels={[character(char).initial]:1};
  save.run={id,phase:'start',stage:stageState(1,difficulty,'normal',char,levels,{seed}),rewardRng:{seed:(seed^0x9e3779b9)>>>0},pool:abilities.filter(a=>!a.unlock||save.progress.unlocked.includes(a.id)).map(a=>a.id),rewards:[],total:0,maxCombo:0,manualTotal:0,seconds:0,undo:null,outcome:null,newUnlocks:[],recharge:[]};
  return true;
 }
 function setPieces(r:Run,count:number,held:Shape|null=null,redraw=false,holdSlot=-1):boolean{
- const s=r.stage,g=redraw?reroll(s.core,count,s.rng,held):generate(s.core,count,s.rng,held);if(g.status!=='ok')return false;
- const slots=s.pieces.flatMap((p,i)=>p?[i]:[]);
- if(redraw&&slots.length===count){const pieces=g.pieces.slice();const next=s.pieces.slice();if(held&&slots.includes(holdSlot)){next[holdSlot]=pieces.shift()!;}for(const i of slots)if(!(held&&i===holdSlot))next[i]=pieces.shift()!;s.pieces=next;}else s.pieces=g.pieces;s.diverse=held===null&&count===3&&new Set(g.pieces.map(p=>p.family)).size===3;s.failed=[];return true;
+ const s=r.stage,slots=s.pieces.flatMap((p,i)=>p?[i]:[]);
+ const distribute=(pieces:Shape[])=>{if(!redraw||slots.length!==count)return pieces.slice();const pending=pieces.slice(),next=s.pieces.slice();if(held&&slots.includes(holdSlot))next[holdSlot]=pending.shift()!;for(const i of slots)if(!(held&&i===holdSlot))next[i]=pending.shift()!;return next;};
+ const same=(a:Shape|null,b:Shape|null)=>a===null||b===null?a===b:a.family===b.family&&JSON.stringify(a.cells)===JSON.stringify(b.cells);
+ const accept=(pieces:Shape[])=>{const next=distribute(pieces);return next.length!==s.pieces.length||next.some((p,i)=>!same(p,s.pieces[i]));};
+ const g=redraw?reroll(s.core,count,s.rng,held,accept):generate(s.core,count,s.rng,held);if(g.status!=='ok')return false;
+ s.pieces=distribute(g.pieces);s.diverse=!redraw&&held===null&&count===3&&new Set(g.pieces.map(p=>p.family)).size===3;s.failed=[];return true;
 }
 export function startStage(save:Save,targets:string[]=[]):boolean{
  const r=save.run;if(!r||r.phase!=='start')return false;const s=r.stage,l=level(r,'OP05');const allowed=abilities.filter(a=>a.active&&level(r,a.id)).map(a=>a.id);

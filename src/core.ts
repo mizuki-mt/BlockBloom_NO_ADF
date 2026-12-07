@@ -59,9 +59,49 @@ if(diverse&&L("BL04")===3)fixed+=50;
 s.score+=placement+line+fixed;return {state:s,rows,cols,placement,line,fixed};}
 export function drawShape(s:Core,selected:Shape[],r:Rng):Shape{const l=s.levels,w=s.stage<=3?[30,55,15]:s.stage<=7?[25,55,20]:[20,55,25];w[0]-=s.difficulty*5;w[2]+=s.difficulty*5;w[0]+=(l.BL01||0)*15;w[1]+=(l.BL02||0)*15;w[2]+=(l.BL03||0)*10;if(occupancy(s.board)>=.5)w[0]+=(l.BL05||0)*15;if(occupancy(s.board)>=.75&&l.BL05===3)w[0]+=20;
 const group=pick([0,1,2],w,r),families=[...new Set(SHAPES.filter(p=>p.group===group).map(p=>p.family))],family=pick(families,families.map(f=>selected.some(p=>p.family===f)?[1,.7,.4,.1][l.BL04||0]:1),r);const shapes=SHAPES.filter(p=>p.family===family);return shapes[Math.floor(random(r)*shapes.length)];}
-export function replay(s:Core,pieces:Shape[],moves:Move[]):boolean{let q={...s,board:s.board.slice()};const used=new Set();for(const m of moves){if(used.has(m.slot)||!pieces[m.slot])return false;const p=pieces[m.slot]; // independent grid validation
-const grid=Array.from({length:8},(_,y)=>q.board.slice(y*8,y*8+8));for(const [dx,dy] of p.cells){if(grid[m.y+dy]?.[m.x+dx]!==0)return false;grid[m.y+dy][m.x+dx]=1;}
-const result=place(q,p,m.x,m.y);if(!result)return false;q=result.state;used.add(m.slot);}return used.size===pieces.length;}
+// Verify automatic board changes through a separate 2D-grid implementation.
+export function verifyBoard(s:Core,p:Shape,x:number,y:number):{board:Cell[];combo:number;lines:number}|null{
+ const grid:Cell[][]=Array.from({length:8},(_,j)=>s.board.slice(j*8,j*8+8));const l=(id:string)=>s.levels[id]||0;
+ for(const [dx,dy] of p.cells){const row=grid[y+dy];if(!row||row[x+dx]!==0)return null;row[x+dx]=1;}
+ const rows=grid.map((row,j)=>row.every(v=>v!==0)?j:-1).filter(j=>j>=0);
+ const cols=Array.from({length:8},(_,i)=>grid.every(row=>row[i]!==0)?i:-1).filter(i=>i>=0);
+ for(let j=0;j<8;j++)for(let i=0;i<8;i++)if(rows.includes(j)||cols.includes(i))grid[j][i]=0;
+ const n=rows.length+cols.length,combo=n?(s.combo?s.combo+1:1+l('CB04')):s.misses+1>2+l('CB02')+(l('CB01')===3?1:0)?0:s.combo,lines=s.lines+n;
+ const cells=()=>grid.flatMap((row,j)=>row.flatMap((v,i)=>v===1?[{x:i,y:j}]:[]));
+ const clear=(ps:{x:number;y:number}[])=>{for(const p of ps)if(grid[p.y]?.[p.x]===1)grid[p.y][p.x]=0;};
+ const density=(p:{x:number;y:number})=>{let sum=0;for(let j=p.y-1;j<=p.y+1;j++)for(let i=p.x-1;i<=p.x+1;i++)if((i!==p.x||j!==p.y)&&grid[j]?.[i])sum++;return sum;};
+ const denseClear=(k:number)=>{for(let i=0;i<k;i++)clear(cells().sort((a,b)=>density(b)-density(a)).slice(0,1));};
+ const cornerDist=(p:{x:number;y:number})=>Math.min(p.x,7-p.x)+Math.min(p.y,7-p.y);
+ const thresholds=(a:number,b:number,k:number)=>Math.floor(b/k)-Math.floor(a/k);
+ if(n){
+  if(l('DS01'))denseClear(n>=2?l('DS01'):l('DS01')===3?1:0);
+  if(l('DS02'))clear(cells().sort((a,b)=>cornerDist(a)-cornerDist(b)).slice(0,thresholds(s.lines,lines,5-l('DS02'))*(l('DS02')===3?2:1)));
+  if(l('DS03'))clear(cells().filter(p=>rows.some(j=>Math.abs(j-p.y)<=l('DS03'))&&cols.some(i=>Math.abs(i-p.x)<=l('DS03'))));
+  if(l('DS05'))for(let i=0;i<thresholds(s.combo,combo,6-l('DS05'));i++){const counts=grid.map((row,y)=>({y,n:row.filter(v=>v===1).length})).sort((a,b)=>b.n-a.n);const y=counts[0].y;if(!counts[0].n)break;clear(cells().filter(p=>p.y===y));if(l('DS05')===3)clear(cells().filter(p=>Math.abs(p.y-y)===1).slice(0,2));}
+  if(s.character==='rose')denseClear(thresholds(s.lines,lines,5));
+ }
+ return {board:grid.flat(),combo,lines};
+}
+export function replay(s:Core,pieces:Shape[],moves:Move[]):boolean{
+ let q={...s,board:s.board.slice()};const used=new Set<number>();
+ for(const m of moves){if(used.has(m.slot)||!pieces[m.slot])return false;const p=pieces[m.slot],v=verifyBoard(q,p,m.x,m.y),result=place(q,p,m.x,m.y);
+ if(!v||!result||v.combo!==result.state.combo||v.lines!==result.state.lines||v.board.some((x,i)=>x!==result.state.board[i]))return false;
+ q=result.state;used.add(m.slot);}return used.size===pieces.length;
+}
+export type SearchResult={status:'ok';moves:Move[]}|{status:'budget'|'none'};
+export function findOrder(s:Core,pieces:Shape[],limit=480):SearchResult{
+ let branches=0,exhausted=false;
+ const dfs=(q:Core,slots:number[],moves:Move[]):Move[]|null=>{if(!slots.length)return moves;
+ const options=slots.map(slot=>({slot,positions:positions(q.board,pieces[slot])})).sort((a,b)=>a.positions.length-b.positions.length);
+ for(const opt of options){for(const pos of opt.positions){if(++branches>limit){exhausted=true;return null;}const next=place(q,pieces[opt.slot],pos.x,pos.y)!;const found=dfs(next.state,slots.filter(i=>i!==opt.slot),[...moves,{slot:opt.slot,...pos}]);if(found)return found;if(exhausted)return null;}}return null;};
+ const moves=dfs(s,pieces.map((_,i)=>i),[]);return moves?{status:'ok',moves}:exhausted?{status:'budget'}:{status:'none'};
+}
+export type Generation={status:'ok';pieces:Shape[];moves:Move[]}|{status:'invalid'|'budget'};
+export function reroll(s:Core,count:number,r:Rng,held:Shape|null=null):Generation{
+ if(count<1||count>3)return {status:'invalid'};
+ for(let a=0;a<=8;a++){const pieces:Shape[]=held?[held]:[];while(pieces.length<count)pieces.push(a===8?SHAPES[0]:drawShape(s,pieces,r));const result=findOrder(s,pieces);if(result.status==='ok'&&replay(s,pieces,result.moves))return {status:'ok',pieces,moves:result.moves};}
+ return {status:'budget'};
+}
 export function generate(s:Core,count:number,r:Rng,held:Shape|null=null):{status:'ok';pieces:Shape[];moves:Move[]}|{status:'invalid'|'budget'}{if(count<1||count>3)return {status:"invalid"};for(let attempt=0;attempt<=8;attempt++){let q=s,pieces:Shape[]=[],moves:Move[]=[];const fixed=held;
 for(let slot=0;slot<count;slot++){const p=slot===0&&fixed?fixed:attempt===8?SHAPES[0]:drawShape(s,pieces,r);const ps=positions(q.board,p);if(!ps.length)break;const pos=attempt===8?ps[0]:ps[Math.floor(random(r)*ps.length)];pieces.push(p);moves.push({slot,...pos});q=place(q,p,pos.x,pos.y)!.state;}
 if(pieces.length===count&&replay(s,pieces,moves))return {status:"ok",pieces,moves};}return {status:"budget"};}

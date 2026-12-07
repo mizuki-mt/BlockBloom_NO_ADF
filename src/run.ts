@@ -1,4 +1,4 @@
-import {initial,generate,place,positions,rotate,legal,target,pick,erase,wave,densestLine,lineIndices,SHAPES} from './core';
+import {initial,generate,reroll,place,positions,rotate,legal,target,pick,erase,wave,densestLine,lineIndices,SHAPES} from './core';
 import type {Core,Shape,Rule,Rng,Levels} from './core';
 import {abilities,ability,character} from './content';
 export type Phase='start'|'play'|'reward'|'route'|'rescue'|'error'|'result';
@@ -24,8 +24,8 @@ export function newRun(save:Save,char:string,difficulty:number,seed:number,id:st
  save.run={id,phase:'start',stage:stageState(1,difficulty,'normal',char,levels,{seed}),rewardRng:{seed:(seed^0x9e3779b9)>>>0},pool:abilities.filter(a=>!a.unlock||save.progress.unlocked.includes(a.id)).map(a=>a.id),rewards:[],total:0,maxCombo:0,manualTotal:0,seconds:0,undo:null,outcome:null,newUnlocks:[],recharge:[]};
  return true;
 }
-function setPieces(r:Run,count:number,held:Shape|null=null):boolean{
- const s=r.stage,g=generate(s.core,count,s.rng,held);if(g.status!=='ok')return false;s.pieces=g.pieces;s.diverse=held===null&&count===3&&new Set(g.pieces.map(p=>p.family)).size===3;s.failed=[];return true;
+function setPieces(r:Run,count:number,held:Shape|null=null,redraw=false):boolean{
+ const s=r.stage,g=redraw?reroll(s.core,count,s.rng,held):generate(s.core,count,s.rng,held);if(g.status!=='ok')return false;s.pieces=g.pieces;s.diverse=held===null&&count===3&&new Set(g.pieces.map(p=>p.family)).size===3;s.failed=[];return true;
 }
 export function startStage(save:Save,targets:string[]=[]):boolean{
  const r=save.run;if(!r||r.phase!=='start')return false;const s=r.stage,l=level(r,'OP05');const allowed=abilities.filter(a=>a.active&&level(r,a.id)).map(a=>a.id);
@@ -52,7 +52,7 @@ function reward(r:Run):string[]{const s=r.stage.core,all=r.pool.filter(id=>level
  const owned=all.filter(id=>level(r,id)>0);if(owned.length)out.push(pick(owned,owned.map(()=>1),r.rewardRng)!);
  const tags=new Set([...character(s.character).tags,...Object.keys(s.levels).flatMap(id=>ability(id).tags)]);
  const rareWeights=s.stage<=3?[70,25,5]:s.stage<=6?[55,35,10]:[40,40,20];const preferred=s.rule!=='normal'&&(s.stage===3||s.stage===5||s.stage===7);if(preferred){rareWeights[0]-=15;rareWeights[1]+=10;rareWeights[2]+=5;}
- let priority=preferred;for(let i=out.length;i<3;i++){let list=all.filter(id=>!out.includes(id)&&!level(r,id));const related=i===1||out.length===0;
+ let priority=preferred;for(let i=out.length;i<3;i++){let list=all.filter(id=>!out.includes(id)&&!level(r,id));const related=i===1;
  if(priority&&list.some(id=>ability(id).rarity!=='C')){list=list.filter(id=>ability(id).rarity!=='C');priority=false;}
  if(related&&list.some(id=>ability(id).tags.some(t=>tags.has(t))))list=list.filter(id=>ability(id).tags.some(t=>tags.has(t)));
  if(!list.length)list=all.filter(id=>!out.includes(id));if(!list.length)break;
@@ -92,14 +92,14 @@ export function act(save:Save,a:Action):boolean{const r=save.run;if(!r||!['play'
  case 'OP04':{if(!p)return false;const q=SHAPES[a.morph==='horizontal'?1:a.morph==='vertical'?2:0];if(q.cells.length>=p.cells.length||(q.cells.length>1&&l<3))return false;s.pieces[slot]=q;s.diverse=false;break;}
  case 'DS04':case 'SV02':{const indices=effectCells(r,a);if(!indices.length)return false;erase(s.core.board,indices);break;}
  case 'OP03':case 'IRIS':{const count=s.pieces.filter(Boolean).length;const held=a.id==='OP03'&&l===3&&count>1&&a.hold!==undefined?s.pieces[a.hold]:null;
- if(!setPieces(r,count,held||null)){s.failed.push(a.id);r.undo=null;return true;}s.diverse=false;break;}
+ if(!setPieces(r,count,held||null,true)){s.failed.push(a.id);r.undo=null;return true;}s.diverse=false;break;}
  case 'SV04':{if(!r.undo)return false;const charge=s.charges.SV04,manual=s.manual;r.stage=clone(r.undo);s=r.stage;s.charges.SV04=charge;s.manual=manual;s.core.rewindBonus=l===3;break;}
  default:return false;
  }
  if(a.id==='OP01'&&s.freeRotation)s.freeRotation=false;else s.charges[a.id]--;s.manual++;s.core.operation=level(r,'OP02')>0;r.undo=null;s.failed=[];settle(save);return true;
 }
 export function autoRescue(save:Save){const r=save.run;if(!r||r.phase!=='rescue')return;const s=r.stage;r.undo=null;
- if(available(r,'SV03')&&!s.failed.includes('SV03')){const n=s.pieces.filter(Boolean).length||Math.min(3,remaining(r));if(setPieces(r,n)){s.charges.SV03--;s.diverse=false;s.core.recoveryBonus=level(r,'SV03')===3;r.phase='play';return;}s.failed.push('SV03');}
+ if(available(r,'SV03')&&!s.failed.includes('SV03')){const n=s.pieces.filter(Boolean).length||Math.min(3,remaining(r));if(setPieces(r,n,null,true)){s.charges.SV03--;s.diverse=false;s.core.recoveryBonus=level(r,'SV03')===3;r.phase='play';return;}s.failed.push('SV03');}
  if(available(r,'SV05')){let count=0;for(let i=0;i<level(r,'SV05');i++)count+=wave(s.core.board);if(level(r,'SV05')===3){const col=densestLine(s.core.board,true);if(col>=0)count+=erase(s.core.board,lineIndices(col,true));}if(count){s.charges.SV05--;s.failed=[];settle(save);return;}}
  if(!s.pieces.some(Boolean)&&s.core.board.includes(0)){r.phase='error';return;}
  if(manualOptions(r).length){r.phase='rescue';return;}commitStage(save,false);finish(save,'lose');

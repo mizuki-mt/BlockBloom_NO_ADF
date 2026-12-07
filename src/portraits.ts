@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type {Run} from './run';
 export type PortraitState='normal'|'happy'|'surprised'|'pinch'|'defeat';
 const urls=import.meta.glob<string>('../characters/*/sd/*.png',{eager:true,query:'?url',import:'default'});

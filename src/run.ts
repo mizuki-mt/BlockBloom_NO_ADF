@@ -45,7 +45,7 @@ function unlock(save:Save,id:string){if(!save.progress.unlocked.includes(id)){sa
 function commitStage(save:Save,clear:boolean){const r=save.run!,s=r.stage.core;r.total+=s.score;r.maxCombo=Math.max(r.maxCombo,s.maxCombo);r.manualTotal+=r.stage.manual;save.progress.large+=s.large;
  if(s.crossed)unlock(save,'DS03');if(save.progress.large>=20)unlock(save,'OP04');if(r.manualTotal>=3)unlock(save,'SV04');if(s.perfect)unlock(save,'SC05');if(s.maxCombo>=10)unlock(save,'CB05');if(clear&&s.stage===5)unlock(save,'SV05');r.undo=null;
 }
-function finish(save:Save,outcome:Result['outcome']){const r=save.run!,s=r.stage.core;if(r.phase==='result')return;r.phase='result';r.outcome=outcome;r.undo=null;
+function finish(save:Save,outcome:Result['outcome']){const r=save.run!,s=r.stage.core;if(r.phase==='result')return;r.phase='result';r.outcome=outcome;r.undo=null;r.rewards=[];
  if(outcome==='clear')save.progress.difficulty=Math.max(save.progress.difficulty,Math.min(3,s.difficulty+1));
  save.progress.history.push({id:r.id,outcome,stage:s.stage,score:r.total,seconds:r.seconds,character:s.character,difficulty:s.difficulty,maxCombo:r.maxCombo,levels:{...s.levels},unlocked:[...r.newUnlocks]});save.progress.history=save.progress.history.slice(-50);
 }

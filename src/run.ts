@@ -92,8 +92,8 @@ export function act(save:Save,a:Action):boolean{const r=save.run;if(!r||!['play'
  case 'OP04':{if(!p)return false;const q=SHAPES[a.morph==='horizontal'?1:a.morph==='vertical'?2:0];if(q.cells.length>=p.cells.length||(q.cells.length>1&&l<3))return false;s.pieces[slot]=q;s.diverse=false;break;}
  case 'DS04':case 'SV02':{const indices=effectCells(r,a);if(!indices.length)return false;erase(s.core.board,indices);break;}
  case 'OP03':case 'IRIS':{const count=s.pieces.filter(Boolean).length;const held=a.id==='OP03'&&l===3&&count>1&&a.hold!==undefined?s.pieces[a.hold]:null;
- if(!setPieces(r,count,held||null)){s.failed.push(a.id);r.undo=null;return false;}s.diverse=false;break;}
- case 'SV04':{if(!r.undo)return false;const charge=s.charges.SV04,manual=s.manual;r.stage=clone(r.undo);s=r.stage;s.charges.SV04=charge;s.manual=manual;s.diverse=false;s.core.rewindBonus=l===3;break;}
+ if(!setPieces(r,count,held||null)){s.failed.push(a.id);r.undo=null;return true;}s.diverse=false;break;}
+ case 'SV04':{if(!r.undo)return false;const charge=s.charges.SV04,manual=s.manual;r.stage=clone(r.undo);s=r.stage;s.charges.SV04=charge;s.manual=manual;s.core.rewindBonus=l===3;break;}
  default:return false;
  }
  if(a.id==='OP01'&&s.freeRotation)s.freeRotation=false;else s.charges[a.id]--;s.manual++;s.core.operation=level(r,'OP02')>0;r.undo=null;s.failed=[];settle(save);return true;

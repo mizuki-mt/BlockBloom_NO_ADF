@@ -16,12 +16,12 @@ const available=(r:Run,id:string)=>(r.stage.charges[id]||0)>0||(id==='OP01'&&r.s
 export function stageState(stage:number,difficulty:number,rule:Rule,char:string,levels:Levels,rng:Rng):StageState{
  const charges:Levels={};for(const a of abilities)if(a.active||a.id==='SV03'||a.id==='SV05'){const l=levels[a.id]||0;if(l)charges[a.id]=a.id==='DS04'?(l===3?2:1):a.id==='SV05'?1:l;}
  if(char==='iris')charges.IRIS=1;
- return {core:initial(stage,difficulty,rule,char,levels),pieces:[],rng:{...rng},charges,freeRotation:levels.OP01===3,diverse:false,manual:0,failed:[]};
+ return {core:initial(stage,difficulty,rule,char,levels),pieces:[],rng:{...rng,algorithm:1},charges,freeRotation:levels.OP01===3,diverse:false,manual:0,failed:[]};
 }
 export function newRun(save:Save,char:string,difficulty:number,seed:number,id:string):boolean{
  if(!characters.some(c=>c.id===char)||!Number.isInteger(seed)||seed<0||seed>0xffffffff||!id||difficulty<0||difficulty>save.progress.difficulty||!Number.isInteger(difficulty))return false;
  const levels={[character(char).initial]:1};
- save.run={id,phase:'start',stage:stageState(1,difficulty,'normal',char,levels,{seed}),rewardRng:{seed:(seed^0x9e3779b9)>>>0},pool:abilities.filter(a=>!a.unlock||save.progress.unlocked.includes(a.id)).map(a=>a.id),rewards:[],total:0,maxCombo:0,manualTotal:0,seconds:0,undo:null,outcome:null,newUnlocks:[],recharge:[]};
+ save.run={id,phase:'start',stage:stageState(1,difficulty,'normal',char,levels,{seed}),rewardRng:{seed:(seed^0x9e3779b9)>>>0,algorithm:1},pool:abilities.filter(a=>!a.unlock||save.progress.unlocked.includes(a.id)).map(a=>a.id),rewards:[],total:0,maxCombo:0,manualTotal:0,seconds:0,undo:null,outcome:null,newUnlocks:[],recharge:[]};
  return true;
 }
 function setPieces(r:Run,count:number,held:Shape|null=null,redraw=false,holdSlot=-1):boolean{
@@ -57,7 +57,7 @@ function reward(r:Run):string[]{const s=r.stage.core,all=r.pool.filter(id=>level
  const owned=all.filter(id=>level(r,id)>0);if(owned.length)out.push(pick(owned,owned.map(()=>1),r.rewardRng)!);
  const tags=new Set([...character(s.character).tags,...Object.keys(s.levels).flatMap(id=>ability(id).tags)]);
  const rareWeights=s.stage<=3?[70,25,5]:s.stage<=6?[55,35,10]:[40,40,20];const preferred=s.rule!=='normal'&&(s.stage===3||s.stage===5||s.stage===7);if(preferred){rareWeights[0]-=15;rareWeights[1]+=10;rareWeights[2]+=5;}
- let priority=preferred;for(let i=out.length;i<3;i++){let list=all.filter(id=>!out.includes(id)&&!level(r,id));const related=i===1;
+ let priority=preferred;for(let i=out.length;i<3;i++){let list=all.filter(id=>!out.includes(id)&&!level(r,id));const related=i===(owned.length?1:0);
  if(priority&&list.some(id=>ability(id).rarity!=='C')){list=list.filter(id=>ability(id).rarity!=='C');priority=false;}
  if(related&&list.some(id=>ability(id).tags.some(t=>tags.has(t))))list=list.filter(id=>ability(id).tags.some(t=>tags.has(t)));
  if(!list.length)list=all.filter(id=>!out.includes(id));if(!list.length)break;

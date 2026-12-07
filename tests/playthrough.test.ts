@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {blank,newRun,startStage,selectRoute,chooseReward,play,act,autoRescue,manualOptions} from '../src/run';
-import {positions,place,target,generate,initial} from '../src/core';
+import {positions,place,target,generate,initial,reroll,replay} from '../src/core';
 import type {Core} from '../src/core';
 import {abilities,characters} from '../src/content';
 import {valid} from '../src/storage';
@@ -27,4 +27,5 @@ describe('simulation',()=>{
   }expect(reports).toHaveLength(80);const summarize=(rows:typeof reports)=>({runs:rows.length,clears:rows.filter(x=>x.outcome==='clear').length,averageStage:Math.round(rows.reduce((a,b)=>a+b.stage,0)/rows.length*100)/100,clearMoves:rows.filter(x=>x.outcome==='clear').map(x=>x.moves),rescues:rows.reduce((a,b)=>a+b.rescues,0)});console.log('BALANCE '+JSON.stringify({overall:summarize(reports),characters:characters.map(c=>({id:c.id,...summarize(reports.filter(x=>x.character===c.id))})),difficulties:[0,1,2,3].map(d=>({difficulty:d,...summarize(reports.filter(x=>x.difficulty===d))})),routes:[0,1,2,3].map(route=>({route,...summarize(reports.filter(x=>x.route===route))}))}));
  },120000);
  it('measure generation p95 on fixed initial and progressed boards',()=>{const times:number[]=[];for(let d=0;d<4;d++)for(let seed=1;seed<=250;seed++){let s=initial(5,d,'obstacle','rose',{DS01:3,DS02:3,DS05:3});const rng={seed};for(let i=0;i<4;i++){const t=performance.now(),g=generate(s,3,rng);times.push(performance.now()-t);expect(g.status).toBe('ok');if(g.status!=='ok')break;for(const m of g.moves)s=place(s,g.pieces[m.slot],m.x,m.y)!.state;}}times.sort((a,b)=>a-b);console.log('GENERATION '+JSON.stringify({samples:times.length,p95Ms:times[Math.ceil(times.length*.95)-1],maxMs:times.at(-1)}));},60000);
+ it('bounded reroll performance and independent replay on progressed boards',()=>{const times:number[]=[];let success=0;for(let d=0;d<4;d++)for(let seed=1;seed<=100;seed++){let s=initial(5,d,'obstacle','rose',{DS01:3,DS02:3,DS05:3});const rng={seed};for(let i=0;i<4;i++){const t=performance.now(),g=reroll(s,3,rng);times.push(performance.now()-t);if(g.status!=='ok')break;expect(replay(s,g.pieces,g.moves)).toBe(true);success++;for(const m of g.moves)s=place(s,g.pieces[m.slot],m.x,m.y)!.state;}}times.sort((a,b)=>a-b);expect(times.length).toBeGreaterThanOrEqual(400);console.log('REROLL '+JSON.stringify({samples:times.length,success,p95Ms:times[Math.ceil(times.length*.95)-1],maxMs:times.at(-1)}));},60000);
 });

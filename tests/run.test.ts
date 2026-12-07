@@ -23,3 +23,8 @@ describe('reroll validation',()=>{
  it('cannot consume charges for an identical hand in the only available cell',()=>{const s=start('iris'),r=s.run!;r.stage.core.board.fill(1);r.stage.core.board[0]=0;r.stage.pieces=[SHAPES[0]];const before=clone(r.stage);expect(act(s,{id:'IRIS'})).toBe(true);expect(r.stage.pieces).toEqual(before.pieces);expect(r.stage.charges.IRIS).toBe(before.charges.IRIS);expect(r.stage.failed).toContain('IRIS');expect(r.stage.rng.seed).not.toBe(before.rng.seed);expect(act(s,{id:'IRIS'})).toBe(false);});
  it('rejects unknown character and invalid RNG inputs without modifying save',()=>{const s=blank(),before=clone(s);expect(newRun(s,'invalid',0,1,'x')).toBe(false);expect(newRun(s,'mint',0,-1,'x')).toBe(false);expect(s).toEqual(before);});
 });
+
+describe('save compatibility and reward slots',()=>{
+ it('accepts legacy RNG state and rejects unknown algorithm versions',()=>{const s=start();expect(s.run!.stage.rng.algorithm).toBe(1);expect(s.run!.rewardRng.algorithm).toBe(1);const old=clone(s);delete old.run!.stage.rng.algorithm;delete old.run!.rewardRng.algorithm;expect(valid(old)).toBe(true);const bad=clone(s);(bad.run!.stage.rng as {algorithm?:number}).algorithm=2;expect(valid(bad)).toBe(false);});
+ it('uses related rewards when all owned abilities are already maxed',()=>{for(let seed=1;seed<=100;seed++){const s=start(),r=s.run!;r.stage.core.levels.SC01=3;r.rewardRng.seed=seed;r.stage.core.score=target(1,0);settle(s);expect(r.rewards.length).toBe(3);expect(r.rewards).not.toContain('SC01');expect(abilities.find(a=>a.id===r.rewards[0])!.tags.some(t=>['line','placement','multi'].includes(t))).toBe(true);expect(new Set(r.rewards).size).toBe(3);}});
+});

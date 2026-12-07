@@ -4,7 +4,7 @@ export type Shape = {family:string; group:number; cells:Point[]};
 export type Rule = 'normal' | 'obstacle' | 'limit' | 'combo';
 export type Levels = Record<string,number>;
 export type Core = {board:Cell[]; score:number; combo:number; misses:number; lines:number; moves:number; maxCombo:number; large:number; crossed:boolean; perfect:boolean; perfectCount:number; operation:boolean; rewindBonus:boolean; recoveryBonus:boolean; stage:number; difficulty:number; rule:Rule; character:string; levels:Levels};
-export type Rng = {seed:number};
+export type Rng = {seed:number;algorithm?:1};
 export type Move = {slot:number; x:number; y:number};
 
 const bases:[string,number,Point[]][]=[["single",0,[[0,0]]],["domino",0,[[0,0],[1,0]]],["triple",1,[[0,0],[1,0],[2,0]]],["smallL",1,[[0,0],[0,1],[1,1]]],["I",1,[[0,0],[1,0],[2,0],[3,0]]],["O",1,[[0,0],[1,0],[0,1],[1,1]]],["T",1,[[0,0],[1,0],[2,0],[1,1]]],["L",1,[[0,0],[0,1],[0,2],[1,2]]],["J",1,[[1,0],[1,1],[1,2],[0,2]]],["S",1,[[1,0],[2,0],[0,1],[1,1]]],["Z",1,[[0,0],[1,0],[1,1],[2,1]]],["five",2,[[0,0],[1,0],[2,0],[3,0],[4,0]]],["rect",2,[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]]],["square",2,[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]]]];

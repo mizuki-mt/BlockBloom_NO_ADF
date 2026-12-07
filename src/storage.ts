@@ -6,7 +6,7 @@ const ids=new Set(abilities.map(a=>a.id)),chars=new Set(characters.map(c=>c.id))
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const bool=(v:unknown)=>typeof v==='boolean';
 function levels(v:any,charges=false){return v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([id,l])=>(ids.has(id)||(charges&&id==='IRIS'))&&integer(l,charges?0:1,charges?7:3));}
-function rng(v:any){return v&&integer(v.seed,0,4294967295);}
+function rng(v:any){return v&&integer(v.seed,0,4294967295)&&(v.algorithm===undefined||v.algorithm===1);}
 function stage(v:any):v is StageState{
  const c=v?.core;if(!c||!Array.isArray(c.board)||c.board.length!==64||!c.board.every(x=>integer(x,0,2))||!integer(c.stage,1,10)||!integer(c.difficulty,0,3)||!chars.has(c.character)||!['normal','obstacle','limit','combo'].includes(c.rule)||!levels(c.levels))return false;
  if(!['score','combo','misses','lines','moves','maxCombo','large','perfectCount'].every(k=>integer(c[k]))||!['crossed','perfect','operation','rewindBonus','recoveryBonus'].every(k=>bool(c[k])))return false;
@@ -28,7 +28,7 @@ function run(v:any):v is Run{
  if(v.undo&&(!['play','rescue','error'].includes(v.phase)||v.undo.core.stage!==c.stage||v.undo.core.character!==c.character||v.undo.core.rule!==c.rule))return false;
  return true;
 }
-export function valid(v:any):v is Save{const p=v?.progress;return v?.version===1&&integer(v.revision)&&p&&idList(p.unlocked)&&integer(p.difficulty,0,3)&&integer(p.large)&&bool(p.reduced)&&Array.isArray(p.history)&&p.history.length<=50&&p.history.every(result)&&(v.run===null||(run(v.run)&&(v.run.phase!=='result'||p.history.some(h=>h.id===v.run.id))));}
+export function valid(v:any):v is Save{const p=v?.progress;return v?.version===1&&integer(v.revision)&&p&&idList(p.unlocked)&&integer(p.difficulty,0,3)&&integer(p.large)&&bool(p.reduced)&&Array.isArray(p.history)&&p.history.length<=50&&p.history.every(result)&&new Set(p.history.map((h:any)=>h.id)).size===p.history.length&&(v.run===null||(run(v.run)&&(v.run.phase!=='result'||p.history.some(h=>h.id===v.run.id))));}
 const key='current';
 export async function openSave():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onupgradeneeded=()=>req.result.createObjectStore('state');req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);req.onblocked=()=>reject(Error('データベースが別のタブで使用中です'));});}
 export async function readSave(db:IDBDatabase):Promise<Save>{return new Promise((resolve,reject)=>{const req=db.transaction('state').objectStore('state').get(key);req.onsuccess=()=>{if(req.result===undefined)resolve(blank());else if(valid(req.result))resolve(req.result);else reject(Error('セーブデータの形式が不正です。既存データは保持しています。'));};req.onerror=()=>reject(req.error);});}

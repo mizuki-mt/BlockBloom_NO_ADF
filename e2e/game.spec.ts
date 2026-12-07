@@ -29,7 +29,7 @@ test('invalid save is preserved until confirmed backup',async({page})=>{
 
 import {blank,newRun,startStage,settle,chooseReward,stageState} from '../src/run';
 import type {Save} from '../src/run';
-import {target,SHAPES} from '../src/core';
+import {target,SHAPES,findOrder,positions} from '../src/core';
 import {valid} from '../src/storage';
 import type {Page} from '@playwright/test';
 async function seed(page:Page,s:Save){expect(valid(s)).toBe(true);await page.goto('./');await expect(page.getByRole('heading',{name:'Block Bloom'})).toBeVisible();await page.evaluate(value=>new Promise<void>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('state','readwrite');tx.objectStore('state').put(value,'current');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};req.onerror=()=>reject(req.error);}),s);await page.reload();}
@@ -80,4 +80,22 @@ test('paused time is excluded and new runs start with zero time',async({page},in
  await page.goto('./');await page.getByRole('button',{name:'新規開始'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await page.getByRole('button',{name:'ステージ開始'}).click();await page.waitForTimeout(1150);await page.getByRole('button',{name:'ポーズ'}).click();await expect(page.getByRole('heading',{name:'ポーズ'})).toBeVisible();await page.waitForTimeout(1150);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'ラン放棄'}).click();await expect(page.getByRole('heading',{name:'ラン終了'})).toBeVisible();
  const current=()=>page.evaluate(()=>new Promise<Save>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,q=db.transaction('state').objectStore('state').get('current');q.onsuccess=()=>{db.close();resolve(q.result);};q.onerror=()=>reject(q.error);};req.onerror=()=>reject(req.error);}));
  const old=await current();expect(old.run!.seconds).toBeGreaterThanOrEqual(1);expect(old.run!.seconds).toBeLessThan(3);expect(old.progress.history.at(-1)!.seconds).toBe(old.run!.seconds);await page.getByRole('button',{name:'再挑戦'}).click();await page.getByRole('button',{name:'この条件で開始'}).click();await expect(page.getByRole('button',{name:'ステージ開始'})).toBeVisible();expect((await current()).run!.seconds).toBe(0);
+});
+
+test('sustained legal play with reloads and persisted revisions',async({page},info)=>{
+ test.skip(!['chromium','mobile-webkit'].includes(info.project.name),'desktop and mobile representative browsers');test.setTimeout(120000);
+ const s=blank();s.progress.reduced=true;newRun(s,'mint',0,8675309,'sustained');startStage(s);await seed(page,s);await page.getByRole('button',{name:'途中再開'}).click();
+ const current=()=>page.evaluate(()=>new Promise<Save>((resolve,reject)=>{const req=indexedDB.open('block-bloom-no-adf',1);req.onsuccess=()=>{const db=req.result,q=db.transaction('state').objectStore('state').get('current');q.onsuccess=()=>{db.close();resolve(q.result);};q.onerror=()=>reject(q.error);};req.onerror=()=>reject(req.error);}));
+ let state=await current(),moves=0,actions=0;const timings:number[]=[];
+ while(moves<60&&actions++<100){const r=state.run!,st=r.stage,phase=r.phase,revision=state.revision;
+ if(phase==='reward'){await page.locator('.reward-card').first().click();}
+ else if(phase==='route'){await page.locator('.reward-card').first().click();}
+ else if(phase==='start'){const charge=page.locator('[data-action^="charge:"]');if(await charge.count()){const n=st.core.levels.OP05===3?2:1;for(let i=0;i<Math.min(n,await charge.count());i++)await charge.nth(i).click();}await page.getByRole('button',{name:'ステージ開始'}).click();}
+ else if(phase==='play'){const slots=st.pieces.flatMap((p,i)=>p?[i]:[]),shapes=slots.map(i=>st.pieces[i]!);const order=findOrder(st.core,shapes,2000);let m=order.status==='ok'?order.moves[0]:null;if(!m){for(let i=0;i<shapes.length;i++){const pos=positions(st.core.board,shapes[i])[0];if(pos){m={slot:i,...pos};break;}}}if(!m)throw Error('no legal move');const board=page.locator('#board');await page.locator('[data-slot="'+slots[m.slot]+'"]').click();const b=await board.boundingBox();if(!b)throw Error('no board');const begin=performance.now();await board.click({position:{x:(m.x+.5)*b.width/8,y:(m.y+.5)*b.height/8}});await expect.poll(async()=> (await current()).revision).toBeGreaterThan(revision);timings.push(performance.now()-begin);moves++;}
+ else if(phase==='rescue'){await page.getByRole('button',{name:'自動救済へ'}).click();}
+ else break;
+ await expect.poll(async()=> (await current()).revision).toBeGreaterThan(revision);state=await current();expect(valid(state)).toBe(true);
+ if(moves>0&&moves%15===0&&phase==='play'&&state.run!.phase!=='result'){await page.reload();await page.getByRole('button',{name:'途中再開'}).click();expect(await current()).toEqual(state);}
+ }
+ expect(moves).toBe(60);expect(state.run!.phase).not.toBe('error');timings.sort((a,b)=>a-b);console.log('BROWSER_STRESS '+JSON.stringify({project:info.project.name,moves,actions,revision:state.revision,clickToPersistP95Ms:timings[Math.ceil(timings.length*.95)-1]}));
 });
